@@ -777,6 +777,10 @@ static CPU_EXIT( sh2 )
 {
 	sh2_state *sh2 = get_safe_token(device);
 
+	/* pandorydx: the device is destroyed even when the machine never started (missing ROM or CHD): nothing to clean up then */
+	if (sh2 == NULL)
+		return;
+
 	/* clean up the DRC */
 	drcfe_exit(sh2->drcfe);
 	drcuml_free(sh2->drcuml);
