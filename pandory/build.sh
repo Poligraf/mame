@@ -18,12 +18,15 @@
 set -e
 [ -f makefile ] && [ -d src/mame ] || { echo "run this from the MAME 0.139 source root: sh pandory/build.sh" >&2; exit 1; }
 SDK=${SDK:-/opt/pandorydx}
-SYSROOT=${SYSROOT-$SDK/arm-buildroot-linux-gnueabihf/sysroot}
+# The Pandory toolchain checkout (Linaro GCC 6.3.1, the device's libraries, the SDL 1.2 + gl4es prebuilts)
+LINARO=$SDK/existing_toolchain_gcc_6.3.1_linaro
+SYSROOT=${SYSROOT-$LINARO/arm-linux-gnueabihf/libc}
 [ -d "$SYSROOT" ] || SYSROOT=
-CROSS=${CROSS:-$SDK/bin/arm-linux-gnueabihf}
-SDL_INC=${SDL_INC:-$SYSROOT/usr/include}
-LIBDIR=${LIBDIR:-$SYSROOT/usr/lib}
-RTLINK=${RTLINK:-$LIBDIR}
+CROSS=${CROSS:-$LINARO/bin/arm-linux-gnueabihf}
+# SDL 1.2 and GL headers: sdl12-compat 1.2.64 and gl4es, made once in ports/.cache (see pandory/README-BUILD.txt)
+SDL_INC=${SDL_INC:-$SDK/ports/.cache/sdl12-inc}
+LIBDIR=${LIBDIR:-$SDK/precompiles_sdl1_with_gl4es}
+RTLINK=${RTLINK:-$SDK/libraries_from_pandoradx}
 SUBTARGET=${SUBTARGET:-mame}
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 1)}
 ROOT=$(pwd); B=$ROOT/pandory/.build
