@@ -15,8 +15,6 @@ INSTALL
 
 START
   mame.sh       opens MAME's game list. Choose a game with up/down and accept with A (or K).
-  mame_speed.sh runs each game you have (or the ones you name) for 60 s with no speed limit and writes speed.txt:
-                "Average speed: 150%" = 1.5x full speed. Send speed.txt back.
   mame_test.sh  starts "Pandory DX Test": colour bars, a moving box, a square per button that lights when pressed,
                 and a beep while a button is held. Use it first to check picture, sound and buttons. Needs no ROM.
 
