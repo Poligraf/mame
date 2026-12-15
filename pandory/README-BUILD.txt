@@ -4,15 +4,21 @@ MAME 0.139 for the Pandory DX: how to build
 1. Unpack the official mame0139 source and apply the patch from inside the source folder:
        cd mame-mame0139
        patch -p1 < mame0139-pandory.patch
-2. Build PC: x86_64 Linux with gcc, g++, make, python3 and libsdl1.2-dev (apt install libsdl1.2-dev). The Pandory SDK is expected in
-   /opt/pandorydx (compiler + sdl12-compat/gl4es headers); see the top of pandory/build.sh for every variable you can override.
+2. Build PC: x86_64 Linux with gcc, g++, make, python3 and SDL 1.2 development files (libsdl1.2-dev / sdl12-compat on Arch).
+   The Pandory toolchain is /opt/pandorydx (Linaro GCC 6.3.1, the device's libraries, SDL 1.2 + gl4es prebuilts).
+   SDL 1.2 and GL headers, once:
+       mkdir -p /opt/pandorydx/ports/.cache && cd /opt/pandorydx/ports/.cache
+       git clone --depth 1 --branch release-1.2.64 https://github.com/libsdl-org/sdl12-compat.git sdl12-compat
+       git clone https://github.com/ptitSeb/gl4es.git gl4es && git -C gl4es checkout 81547d986798e876de8b434193920b606a72363f
+       mkdir -p sdl12-inc && ln -sfn $PWD/sdl12-compat/include/SDL sdl12-inc/SDL && ln -sfn $PWD/gl4es/include/GL sdl12-inc/GL
+   build.sh defaults to those paths; every one can be overridden (see the top of pandory/build.sh).
 3. Build (everything, about 8,800 games; the compile is long, `make` can be interrupted and resumed):
        sh pandory/build.sh
    or the small build (371 games, a few minutes):
-       SUBTARGET=pandory sh pandory/build.sh
+       SUBTARGET=pandory JOBS=16 sh pandory/build.sh      (JOBS = the number of cores)
    The result is ./mame (or ./mamepandory), a 32-bit ARM executable.
 4. Package:
-       PRECOMP=/path/to/pandorydx-toolchain/precompiles_sdl1_with_gl4es sh pandory/package.sh
+       PRECOMP=/opt/pandorydx/precompiles_sdl1_with_gl4es sh pandory/package.sh
    -> mame.zip, laid out as <card>/pandory/mame/ + <card>/roms_pandory/scripts/.
 
 What the patch changes
