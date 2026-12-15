@@ -51,7 +51,7 @@ if [ "$SUBTARGET" = pandory ]; then NAME=mamepandory; else NAME=mame; fi
 NV="TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix NOASM=1 PTR64=1 NO_X11=1 NO_OPENGL=1 NOWERROR=1"
 TOOLS="file2str verinfo png2bdc m68kmake"; [ "$SUBTARGET" = mame ] && TOOLS="$TOOLS tmsmake"
 make $NV maketree >/dev/null
-NB=obj/sdl/${NAME}64/build; [ -x $NB/file2str ] || { for t in $TOOLS; do set -- "$@" $NB/$t; done; make $NV -j"$JOBS" "$@"; }
+NB=obj/sdl/${NAME}64/build; [ -x $NB/file2str ] || { HT=; for t in $TOOLS; do HT="$HT $NB/$t"; done; make $NV -j"$JOBS" $HT; }
 # 4. cross compile.  Flags that matter with GCC 6:  -fno-delete-null-pointer-checks (MAME calls member functions on a null
 #    'this' and tests it), -fsigned-char (MAME assumes x86's signed char), forced standard headers (old code relies on them).
 make -f makefile TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix CROSS_BUILD=1 maketree >/dev/null
