@@ -231,6 +231,7 @@ SOUNDS += MOS656X
 
 DRVLIBS = \
 	$(MAMEOBJ)/mamedriv.o \
+	$(MAMEOBJ)/pandory.a \
 	$(MAMEOBJ)/alba.a \
 	$(MAMEOBJ)/alliedl.a \
 	$(MAMEOBJ)/alpha.a \
@@ -326,6 +327,9 @@ DRVLIBS = \
 
 #-------------------------------------------------
 # the following files are general components and
+$(MAMEOBJ)/pandory.a: \
+	$(DRIVERS)/pdxtest.o \
+
 # shared across a number of drivers
 #-------------------------------------------------
 

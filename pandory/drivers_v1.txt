@@ -1,0 +1,48 @@
+# Pac-Man / Namco / Galaxian family
+pacman
+galaxian
+galaga          # also contains Xevious, Bosconian, Dig Dug
+mappy
+rallyx
+# Capcom
+1942
+1943
+commando
+gng
+cps1
+# Nintendo / Taito / others
+dkong
+mario
+bublbobl
+arkanoid
+# SNK Neo Geo
+neogeo
+# Pandory DX built-in self-test (video, input, audio; needs no ROM)
+custom:pdxtest
+# helper objects that mame.mak lists on separate lines (Neo Geo decryption/protection, Namco custom I/O, misc)
+obj:machine/neoboot
+obj:machine/neocrypt
+obj:machine/neoprot
+obj:machine/kabuki
+obj:machine/namcoio
+obj:machine/namco06
+obj:machine/namco50
+obj:machine/namco51
+obj:machine/namco53
+obj:audio/namco52
+obj:audio/namco54
+obj:machine/cclimber
+obj:machine/xevious
+obj:machine/jumpshot
+obj:machine/pacplus
+obj:audio/timeplt
+obj:audio/cclimber
+obj:machine/theglobp
+obj:machine/acitya
+obj:machine/atari_vg
+obj:video/bosco
+obj:video/digdug
+obj:video/xevious
+# cores the source scan cannot infer
+sound:OKIM6295
+obj:emu/sound/flt_rc
