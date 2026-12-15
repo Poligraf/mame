@@ -8,15 +8,12 @@ INSTALL
   Copy the two folders in this zip onto the card root (usb / sd card), keeping the layout:
       <card>/pandory/mame/                 the emulator (do not rename)
       <card>/roms_pandory/scripts/mame.sh  start the game list
-      <card>/roms_pandory/scripts/mame_test.sh  start the self test
   Artwork layers (backdrops, overlays, bezels) are off for speed; set use_* to 1 in mame.ini to turn them on.
   Put your ROM zips in:   <card>/roms/mame2010/        (the launcher creates this folder if it is missing)
   Games that need a BIOS (Neo Geo: neogeo.zip) need it in the same folder. Use ROM sets that match MAME 0.139.
 
 START
   mame.sh       opens MAME's game list. Choose a game with up/down and accept with A (or K).
-  mame_test.sh  starts "Pandory DX Test": colour bars, a moving box, a square per button that lights when pressed,
-                and a beep while a button is held. Use it first to check picture, sound and buttons. Needs no ROM.
 
 CONTROLS
   Player 1:  arrows = move          A B C D E F = buttons 1-6
