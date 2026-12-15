@@ -856,6 +856,20 @@ static void FUNC_PREFIX(draw_quad_palette16_none)(const render_primitive *prim, 
 			INT32 curu = setup->startu + (y - setup->starty) * setup->dudy;
 			INT32 curv = setup->startv + (y - setup->starty) * setup->dvdy;
 
+#if !BILINEAR_FILTER
+			/* Pandory: 1:1 horizontally (the usual case): straight row copy, same result as the loop below */
+			if (dudx == 0x10000 && dvdx == 0)
+			{
+				const UINT16 *src = (const UINT16 *)prim->texture.base + (curv >> 16) * prim->texture.rowpixels + (curu >> 16);
+				const rgb_t *pal = prim->texture.palette;
+				INT32 n = endx - setup->startx;
+				INT32 i;
+				for (i = 0; i < n; i++)
+					dest[i] = SOURCE32_TO_DEST(pal[src[i]]);
+				continue;
+			}
+#endif
+
 			/* loop over cols */
 			for (x = setup->startx; x < endx; x++)
 			{
@@ -1328,6 +1342,18 @@ static void FUNC_PREFIX(draw_quad_rgb15)(const render_primitive *prim, void *dst
 			/* no lookup case */
 			if (palbase == NULL)
 			{
+#if !BILINEAR_FILTER
+				/* Pandory: 1:1 horizontally: straight row copy */
+				if (dudx == 0x10000 && dvdx == 0)
+				{
+					const UINT16 *src = (const UINT16 *)prim->texture.base + (curv >> 16) * prim->texture.rowpixels + (curu >> 16);
+					INT32 n = endx - setup->startx;
+					INT32 i;
+					for (i = 0; i < n; i++)
+						dest[i] = SOURCE15_TO_DEST(src[i]);
+					continue;
+				}
+#endif
 				/* loop over cols */
 				for (x = setup->startx; x < endx; x++)
 				{
@@ -1504,6 +1530,18 @@ static void FUNC_PREFIX(draw_quad_rgb32)(const render_primitive *prim, void *dst
 			/* no lookup case */
 			if (palbase == NULL)
 			{
+#if !BILINEAR_FILTER
+				/* Pandory: 1:1 horizontally: straight row copy */
+				if (dudx == 0x10000 && dvdx == 0)
+				{
+					const UINT32 *src = (const UINT32 *)prim->texture.base + (curv >> 16) * prim->texture.rowpixels + (curu >> 16);
+					INT32 n = endx - setup->startx;
+					INT32 i;
+					for (i = 0; i < n; i++)
+						dest[i] = SOURCE32_TO_DEST(src[i]);
+					continue;
+				}
+#endif
 				/* loop over cols */
 				for (x = setup->startx; x < endx; x++)
 				{

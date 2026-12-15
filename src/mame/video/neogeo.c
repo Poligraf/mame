@@ -522,18 +522,13 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 			zoom_x_table = zoom_x_tables[zoom_x];
 
 			/* compute offset in gfx ROM and mask it to the number of bits available */
-			gfx = &state->sprite_gfx[((code << 8) | (sprite_y << 4)) & state->sprite_gfx_address_mask];
+			/* Pandory: sprite data is stored packed, two 4-bit pixels per byte (low nibble = left pixel) */
+			gfx = &state->sprite_gfx[(((code << 8) | (sprite_y << 4)) & state->sprite_gfx_address_mask) >> 1];
 
 			line_pens = &state->pens[attr >> 8 << 4];
 
 			/* horizontal flip? */
-			if (attr & 0x0001)
-			{
-				gfx = gfx + 0x0f;
-				x_inc = -1;
-			}
-			else
-				x_inc = 1;
+			x_inc = (attr & 0x0001) ? -1 : 1;
 
 			/* draw the line - no wrap-around */
 			if (x <= 0x01f0)
@@ -542,18 +537,47 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 
 				UINT32 *pixel_addr = BITMAP_ADDR32(bitmap, scanline, x + NEOGEO_HBEND);
 
+				/* Pandory: unzoomed sprite (zoom table 15 is all ones): draw all 16 pixels without the table lookup */
+				if (zoom_x == 0x0f)
+				{
+					if (x_inc > 0)
+					{
+						for (i = 0; i < 8; i++)
+						{
+							UINT8 b = gfx[i];
+							if (b & 0x0f)
+								pixel_addr[2 * i] = line_pens[b & 0x0f];
+							if (b & 0xf0)
+								pixel_addr[2 * i + 1] = line_pens[b >> 4];
+						}
+					}
+					else
+					{
+						for (i = 0; i < 8; i++)
+						{
+							UINT8 b = gfx[7 - i];
+							if (b & 0xf0)
+								pixel_addr[2 * i] = line_pens[b >> 4];
+							if (b & 0x0f)
+								pixel_addr[2 * i + 1] = line_pens[b & 0x0f];
+						}
+					}
+				}
+				else
 				for (i = 0; i < 0x10; i++)
 				{
 					if (*zoom_x_table)
 					{
-						if (*gfx)
-							*pixel_addr = line_pens[*gfx];
+						int n = (x_inc > 0) ? i : (15 - i);
+						int g = (gfx[n >> 1] >> ((n & 1) << 2)) & 0x0f;
+
+						if (g)
+							*pixel_addr = line_pens[g];
 
 						pixel_addr++;
 					}
 
 					zoom_x_table++;
-					gfx += x_inc;
 				}
 			}
 			/* wrap-around */
@@ -570,8 +594,11 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 					{
 						if (x >= 0x200)
 						{
-							if (*gfx)
-								*pixel_addr = line_pens[*gfx];
+							int n = (x_inc > 0) ? i : (15 - i);
+							int g = (gfx[n >> 1] >> ((n & 1) << 2)) & 0x0f;
+
+							if (g)
+								*pixel_addr = line_pens[g];
 
 							pixel_addr++;
 						}
@@ -580,7 +607,6 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 					}
 
 					zoom_x_table++;
-					gfx += x_inc;
 				}
 
 				x = x_save;
@@ -679,16 +705,20 @@ static void optimize_sprite_data( running_machine *machine )
 {
 	neogeo_state *state = (neogeo_state *)machine->driver_data;
 
-	/* convert the sprite graphics data into a format that
-       allows faster blitting */
+	/* convert the sprite graphics data into a format that allows faster blitting.
+       Pandory: the converted data stays packed (two 4-bit pixels per byte, so it is the same
+       size as the ROM data and not twice as big) and, when the length is a power of two,
+       is converted in place, so the big sets (kof98, 64 MB) fit in the device's memory */
 	int i;
 	int len;
 	UINT8 *src;
 	UINT8 *dest;
 	UINT32 bit;
+	UINT32 packed_len;
+	int in_place;
 
 	/* get mask based on the length rounded up to the nearest
-       power of 2 */
+       power of 2 (in pixels, as before) */
 	state->sprite_gfx_address_mask = 0xffffffff;
 
 	len = memory_region_length(machine, "sprites");
@@ -701,36 +731,49 @@ static void optimize_sprite_data( running_machine *machine )
 		state->sprite_gfx_address_mask >>= 1;
 	}
 
-	state->sprite_gfx = auto_alloc_array_clear(machine, UINT8, state->sprite_gfx_address_mask + 1);
-
+	packed_len = (state->sprite_gfx_address_mask + 1) >> 1;
 	src = memory_region(machine, "sprites");
-	dest = state->sprite_gfx;
+	in_place = ((UINT32)len == packed_len);
 
-	for (i = 0; i < len; i += 0x80, src += 0x80)
+	if (in_place)
+		dest = src;
+	else
+		dest = auto_alloc_array_clear(machine, UINT8, packed_len);
+
+	state->sprite_gfx = dest;
+
+	for (i = 0; i < len; i += 0x80, src += 0x80, dest += 0x80)
 	{
+		UINT8 blk[0x80];
 		int y;
+
+		memcpy(blk, src, 0x80);
 
 		for (y = 0; y < 0x10; y++)
 		{
+			UINT8 v[16];
 			int x;
 
 			for (x = 0; x < 8; x++)
 			{
-				*(dest++) = (((src[0x43 | (y << 2)] >> x) & 0x01) << 3) |
-						    (((src[0x41 | (y << 2)] >> x) & 0x01) << 2) |
-							(((src[0x42 | (y << 2)] >> x) & 0x01) << 1) |
-							(((src[0x40 | (y << 2)] >> x) & 0x01) << 0);
+				v[x] = (((blk[0x43 | (y << 2)] >> x) & 0x01) << 3) |
+					   (((blk[0x41 | (y << 2)] >> x) & 0x01) << 2) |
+					   (((blk[0x42 | (y << 2)] >> x) & 0x01) << 1) |
+					   (((blk[0x40 | (y << 2)] >> x) & 0x01) << 0);
+				v[8 + x] = (((blk[0x03 | (y << 2)] >> x) & 0x01) << 3) |
+						   (((blk[0x01 | (y << 2)] >> x) & 0x01) << 2) |
+						   (((blk[0x02 | (y << 2)] >> x) & 0x01) << 1) |
+						   (((blk[0x00 | (y << 2)] >> x) & 0x01) << 0);
 			}
 
 			for (x = 0; x < 8; x++)
-			{
-				*(dest++) = (((src[0x03 | (y << 2)] >> x) & 0x01) << 3) |
-						    (((src[0x01 | (y << 2)] >> x) & 0x01) << 2) |
-							(((src[0x02 | (y << 2)] >> x) & 0x01) << 1) |
-							(((src[0x00 | (y << 2)] >> x) & 0x01) << 0);
-			}
+				dest[y * 8 + x] = v[2 * x] | (v[2 * x + 1] << 4);
 		}
 	}
+
+	/* the original data is no longer needed unless it was converted in place */
+	if (!in_place)
+		machine->region_free("sprites");
 }
 
 

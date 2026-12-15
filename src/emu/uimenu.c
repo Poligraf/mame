@@ -203,6 +203,9 @@ struct _select_game_state
 {
 	UINT8				error;
 	UINT8				rerandomize;
+	int					pdx_top;		/* Pandory: index of the first game shown (the list can be scrolled) */
+	int					pdx_total;		/* Pandory: number of games in the list */
+	int					pdx_count;		/* Pandory: number of games shown */
 	char				search[40];
 	const game_driver *	matchlist[VISIBLE_GAMES_IN_LIST];
 	const game_driver *	driverlist[1];
@@ -295,6 +298,7 @@ static void menu_crosshair_populate(running_machine *machine, ui_menu *menu);
 static void menu_quit_game(running_machine *machine, ui_menu *menu, void *parameter, void *state);
 static void menu_select_game(running_machine *machine, ui_menu *menu, void *parameter, void *state);
 static void menu_select_game_populate(running_machine *machine, ui_menu *menu, select_game_state *menustate);
+static int pdx_last_top = 0, pdx_last_sel = 0;	/* Pandory: where the game list was left, restored when it comes back */
 static int CLIB_DECL menu_select_game_driver_compare(const void *elem1, const void *elem2);
 static void menu_select_game_build_driver_list(ui_menu *menu, select_game_state *menustate);
 static void menu_select_game_custom_render(running_machine *machine, ui_menu *menu, void *state, void *selectedref, float top, float bottom, float x, float y, float x2, float y2);
@@ -1573,6 +1577,9 @@ static void menu_main_populate(running_machine *machine, ui_menu *menu, void *st
 
 	/* add reset and exit menus */
 	ui_menu_item_append(menu, "Select New " CAPSTARTGAMENOUN, NULL, 0, (void *)menu_select_game);
+
+	/* Pandory: a real exit entry (the cabinet has no Esc key); Up from the top of the menu lands on it */
+	ui_menu_item_append(menu, "Exit " CAPSTARTGAMENOUN, NULL, 0, (void *)menu_quit_game);
 }
 
 
@@ -3411,6 +3418,10 @@ static void menu_select_game(running_machine *machine, ui_menu *menu, void *para
 		state = ui_menu_alloc_state(menu, sizeof(*menustate) + sizeof(menustate->driverlist) * driver_list_get_count(drivers), NULL);
 		if (parameter != NULL)
 			strcpy(((select_game_state *)state)->search, (const char *)parameter);
+#ifdef PANDORY_NO_TYPE_SEARCH
+		((select_game_state *)state)->pdx_top = pdx_last_top;
+		menu->resetpos = pdx_last_sel;
+#endif
 	}
 	menustate = (select_game_state *)state;
 
@@ -3421,8 +3432,50 @@ static void menu_select_game(running_machine *machine, ui_menu *menu, void *para
 	/* ignore pause keys by swallowing them before we process the menu */
 	ui_input_pressed(machine, IPT_UI_PAUSE);
 
+#ifdef PANDORY_NO_TYPE_SEARCH
+	/* Pandory: browse the whole list with the joystick instead of typing a search.
+	   Down on the last row / Up on the first row scroll the list by one game,
+	   Left / Right move a whole page */
+	if (!menustate->error && menustate->pdx_count > 0)
+	{
+		int count = menustate->pdx_count;
+		int sel = menu->selected;
+
+		if (sel >= 0 && sel < count)
+		{
+			int newtop = menustate->pdx_top;
+
+			if (sel == count - 1 && newtop + count < menustate->pdx_total && ui_input_pressed_repeat(machine, IPT_UI_DOWN, 6))
+				newtop++;
+			else if (sel == 0 && newtop > 0 && ui_input_pressed_repeat(machine, IPT_UI_UP, 6))
+				newtop--;
+			else if (ui_input_pressed_repeat(machine, IPT_UI_RIGHT, 6))
+				newtop += count;
+			else if (ui_input_pressed_repeat(machine, IPT_UI_LEFT, 6))
+				newtop -= count;
+
+			if (newtop > menustate->pdx_total - count)
+				newtop = menustate->pdx_total - count;
+			if (newtop < 0)
+				newtop = 0;
+
+			if (newtop != menustate->pdx_top)
+			{
+				menustate->pdx_top = newtop;
+				ui_menu_reset(menu, UI_MENU_RESET_REMEMBER_POSITION);
+				menu_select_game_populate(machine, menu, menustate);
+			}
+		}
+	}
+#endif
+
 	/* process the menu */
 	event = ui_menu_process(machine, menu, 0);
+#ifdef PANDORY_NO_TYPE_SEARCH
+	if (menu->selected < menustate->pdx_count)
+		pdx_last_sel = menu->selected;
+	pdx_last_top = menustate->pdx_top;
+#endif
 	if (event != NULL && event->itemref != NULL)
 	{
 		/* reset the error on any future event */
@@ -3474,9 +3527,13 @@ static void menu_select_game(running_machine *machine, ui_menu *menu, void *para
 			ui_menu_stack_push(ui_menu_alloc(menu->machine, menu->container, menu_select_game, NULL));
 		}
 
-		/* typed characters append to the buffer */
+		/* Pandory: the cabinet buttons (A, K ...) also arrive as typed characters; ignore them
+		   so a press never edits the search text and jumps the list back to the top */
 		else if (event->iptkey == IPT_SPECIAL)
 		{
+#ifdef PANDORY_NO_TYPE_SEARCH
+			(void)0;
+#else
 			int buflen = strlen(menustate->search);
 
 			/* if it's a backspace and we can handle it, do so */
@@ -3494,6 +3551,7 @@ static void menu_select_game(running_machine *machine, ui_menu *menu, void *para
 				menustate->search[buflen] = 0;
 				ui_menu_reset(menu, UI_MENU_RESET_SELECT_FIRST);
 			}
+#endif
 		}
 	}
 
@@ -3532,9 +3590,40 @@ static void menu_select_game_populate(running_machine *machine, ui_menu *menu, s
 		return;
 	}
 
+#ifdef PANDORY_NO_TYPE_SEARCH
+	/* Pandory: show a window of the sorted list that the joystick can scroll (the original shows 15 random games) */
+	{
+		int total = 0, n = 0, skip, i;
+
+		for (i = 0; menustate->driverlist[i] != NULL; i++)
+			if (!(menustate->driverlist[i]->flags & GAME_NO_STANDALONE))
+				total++;
+		menustate->pdx_total = total;
+		if (menustate->pdx_top > total - matchcount)
+			menustate->pdx_top = total - matchcount;
+		if (menustate->pdx_top < 0)
+			menustate->pdx_top = 0;
+
+		skip = menustate->pdx_top;
+		memset((void *)menustate->matchlist, 0, sizeof(menustate->matchlist));
+		for (i = 0; menustate->driverlist[i] != NULL && n < matchcount; i++)
+		{
+			if (menustate->driverlist[i]->flags & GAME_NO_STANDALONE)
+				continue;
+			if (skip > 0)
+			{
+				skip--;
+				continue;
+			}
+			menustate->matchlist[n++] = menustate->driverlist[i];
+		}
+		menustate->pdx_count = n;
+	}
+#else
 	/* otherwise, rebuild the match list */
 	if (menustate->search[0] != 0 || menustate->matchlist[0] == NULL || menustate->rerandomize)
 		driver_list_get_approx_matches(menustate->driverlist, menustate->search, matchcount, menustate->matchlist);
+#endif
 	menustate->rerandomize = FALSE;
 
 	/* iterate over entries */

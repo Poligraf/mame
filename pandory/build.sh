@@ -12,21 +12,20 @@
 #   LIBDIR=$SYSROOT/usr/lib             directory with libSDL-1.2.so.0 (or libSDL.so) and libGL.so.1 (or libGL.so)
 #   RTLINK=$LIBDIR                      directory with the runtime libraries libGL.so.1 needs (libgcc_s, librt, ...)
 #   SUBTARGET=mame                      mame = every driver in 0.139 (about 8,800 games); pandory = 371 games, builds ~10x faster
-#   JOBS=1
+#   OPTIMIZE=3  ARM_MODE=thumb   (thumb = Thumb-2 code, smaller; set ARM_MODE=arm for classic ARM code)
+#   EXTRA_ARCH / EXTRA_LD   extra compiler / linker flags (used for the profile-guided build)
+#   JOBS=number of CPU cores (nproc)
 set -e
 [ -f makefile ] && [ -d src/mame ] || { echo "run this from the MAME 0.139 source root: sh pandory/build.sh" >&2; exit 1; }
 SDK=${SDK:-/opt/pandorydx}
-# The Pandory toolchain checkout (Linaro GCC 6.3.1, the device's libraries, the SDL 1.2 + gl4es prebuilts)
-LINARO=$SDK/existing_toolchain_gcc_6.3.1_linaro
-SYSROOT=${SYSROOT-$LINARO/arm-linux-gnueabihf/libc}
+SYSROOT=${SYSROOT-$SDK/arm-buildroot-linux-gnueabihf/sysroot}
 [ -d "$SYSROOT" ] || SYSROOT=
-CROSS=${CROSS:-$LINARO/bin/arm-linux-gnueabihf}
-# SDL 1.2 and GL headers: sdl12-compat 1.2.64 and gl4es (see the playbook, section 19.3); made once in ports/.cache
-SDL_INC=${SDL_INC:-$SDK/ports/.cache/sdl12-inc}
-LIBDIR=${LIBDIR:-$SDK/precompiles_sdl1_with_gl4es}
-RTLINK=${RTLINK:-$SDK/libraries_from_pandoradx}
+CROSS=${CROSS:-$SDK/bin/arm-linux-gnueabihf}
+SDL_INC=${SDL_INC:-$SYSROOT/usr/include}
+LIBDIR=${LIBDIR:-$SYSROOT/usr/lib}
+RTLINK=${RTLINK:-$LIBDIR}
 SUBTARGET=${SUBTARGET:-mame}
-JOBS=${JOBS:-1}
+JOBS=${JOBS:-$(nproc 2>/dev/null || echo 1)}
 ROOT=$(pwd); B=$ROOT/pandory/.build
 [ -f "$SDL_INC/SDL/SDL.h" ] || { echo "missing $SDL_INC/SDL/SDL.h (set SDL_INC)" >&2; exit 1; }
 [ -f "$SDL_INC/GL/gl.h" ]  || { echo "missing $SDL_INC/GL/gl.h (set SDL_INC)" >&2; exit 1; }
@@ -51,14 +50,15 @@ if [ "$SUBTARGET" = pandory ]; then NAME=mamepandory; else NAME=mame; fi
 NV="TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix NOASM=1 PTR64=1 NO_X11=1 NO_OPENGL=1 NOWERROR=1"
 TOOLS="file2str verinfo png2bdc m68kmake"; [ "$SUBTARGET" = mame ] && TOOLS="$TOOLS tmsmake"
 make $NV maketree >/dev/null
-NB=obj/sdl/${NAME}64/build; [ -x $NB/file2str ] || { HT=; for t in $TOOLS; do HT="$HT $NB/$t"; done; make $NV -j"$JOBS" $HT; }
+NB=obj/sdl/${NAME}64/build; [ -x $NB/file2str ] || { T=; for t in $TOOLS; do T="$T $NB/$t"; done; make $NV -j"$JOBS" $T; }
 # 4. cross compile.  Flags that matter with GCC 6:  -fno-delete-null-pointer-checks (MAME calls member functions on a null
 #    'this' and tests it), -fsigned-char (MAME assumes x86's signed char), forced standard headers (old code relies on them).
 make -f makefile TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix CROSS_BUILD=1 maketree >/dev/null
 mkdir -p obj/sdl/$NAME/build; for t in $TOOLS; do cp -p $NB/$t obj/sdl/$NAME/build/; done
+ISA=-mthumb; [ "$ARM_MODE" = arm ] && ISA=-marm
 SR=; [ -n "$SYSROOT" ] && SR="--sysroot=$SYSROOT"
 PATH=$B/bin:$PATH exec make -f makefile TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix CROSS_BUILD=1 \
-  NOASM=1 NO_X11=1 NOWERROR=1 OPTIMIZE=${OPTIMIZE:-2} USE_DISPATCH_GL= \
+  NOASM=1 NO_X11=1 NOWERROR=1 OPTIMIZE=${OPTIMIZE:-3} USE_DISPATCH_GL= \
   CC="@$CROSS-gcc" LD="@$CROSS-g++" AR="@$CROSS-ar" \
-  ARCHOPTS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard $SR -fsigned-char -fno-delete-null-pointer-checks -include stddef.h -include stdlib.h -include string.h" \
-  LDFLAGSEMULATOR="-Wl,-rpath-link,$RTLINK -Wl,--allow-shlib-undefined" -j"$JOBS" "$@"
+  ARCHOPTS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard $ISA $SR -fsigned-char -fno-tree-loop-vectorize -fno-tree-slp-vectorize -DPANDORY_NO_TYPE_SEARCH -fno-delete-null-pointer-checks -include stddef.h -include stdlib.h -include string.h $EXTRA_ARCH" \
+  LDFLAGSEMULATOR="-Wl,-rpath-link,$RTLINK -Wl,--allow-shlib-undefined $EXTRA_LD" -j"$JOBS" "$@"

@@ -326,10 +326,14 @@ DRVLIBS = \
 
 
 #-------------------------------------------------
-# the following files are general components and
+# Pandory DX self test (needs no ROM)
+#-------------------------------------------------
+
 $(MAMEOBJ)/pandory.a: \
 	$(DRIVERS)/pdxtest.o \
 
+#-------------------------------------------------
+# the following files are general components and
 # shared across a number of drivers
 #-------------------------------------------------
 

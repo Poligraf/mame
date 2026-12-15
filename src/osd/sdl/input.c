@@ -1253,6 +1253,35 @@ void sdlinput_process_events_buf(running_machine *machine)
 }
 
 
+#ifdef PANDORY_PGO_RANDOM
+// Profile training aid (only in the instrumented build): presses random cabinet buttons, inserts coins and starts the game,
+// so that an unattended run exercises the emulation code.  Never compiled into the release build.
+static void pdx_random_input(void)
+{
+	static const int keys[] = { SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_b, SDLK_c, SDLK_d, SDLK_e, SDLK_f,
+		SDLK_k, SDLK_l, SDLK_m, SDLK_n, SDLK_o, SDLK_p, SDLK_PAGEUP, SDLK_PAGEDOWN, SDLK_HOME, SDLK_END };
+	static unsigned seed = 12345, tick = 0;
+	device_info *kb = generic_device_find_index(keyboard_list, 0);
+	int i;
+	if (kb == NULL)
+		return;
+#define PDX_RND() (seed = seed * 1103515245u + 12345u, (seed >> 16) & 0x7fff)
+#define PDX_KEY(k, v) (kb->keyboard.state[OSD_SDL_INDEX(k)] = (v))
+	tick++;
+	if (tick % 6 == 0)
+		for (i = 0; i < 3; i++)
+			PDX_KEY(keys[PDX_RND() % (sizeof(keys) / sizeof(keys[0]))], (PDX_RND() & 1) ? 0x80 : 0);
+	if (tick % 60 == 0)
+		for (i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
+			PDX_KEY(keys[i], 0);
+	// coin and start: every ~5 s a coin, then start 1 (and now and then start 2)
+	PDX_KEY(SDLK_i, (tick % 300) < 6 ? 0x80 : 0);
+	PDX_KEY(SDLK_9, (tick % 900) >= 450 && (tick % 900) < 456 ? 0x80 : 0);
+	PDX_KEY(SDLK_1, (tick % 300) >= 30 && (tick % 300) < 36 ? 0x80 : 0);
+	PDX_KEY(SDLK_2, (tick % 1800) >= 600 && (tick % 1800) < 606 ? 0x80 : 0);
+}
+#endif
+
 void sdlinput_poll(running_machine *machine)
 {
 	device_info *devinfo;
@@ -1263,6 +1292,10 @@ void sdlinput_poll(running_machine *machine)
 	SDL_Event			loc_event_buf[MAX_BUF_EVENTS];
 	int					loc_event_buf_count;
 	int bufp;
+
+#ifdef PANDORY_PGO_RANDOM
+	pdx_random_input();
+#endif
 
 	for (index=0; ;index++)
 	{
