@@ -15,6 +15,6 @@ cp $PRECOMP/libSDL-1.2.so.0 $S/mame/pandory/mame/libs/
 $STRIP --strip-unneeded -o $S/mame/pandory/mame/libs/libGL.so.1 $PRECOMP/libGL.so.1
 cp $P/pandory.cfg $S/mame/pandory/mame/ctrlr/; cp $P/mame.ini $P/README.txt $P/games.txt $S/mame/pandory/mame/
 cp docs/license.txt $S/mame/pandory/mame/LICENSE.txt; cp $P/licenses/* $S/mame/pandory/mame/licenses/
-cp $P/mame.sh $P/mame_test.sh $P/mame_speed.sh $S/mame/roms_pandory/scripts/
+cp $P/mame.sh $P/mame_test.sh $S/mame/roms_pandory/scripts/
 [ -n "$ALTBIN" ] && { cp "$ALTBIN" $S/mame/pandory/mame/mame_arm; $STRIP --strip-unneeded $S/mame/pandory/mame/mame_arm; chmod +x $S/mame/pandory/mame/mame_arm; }; chmod +x $S/mame/pandory/mame/mame $S/mame/roms_pandory/scripts/*.sh
 rm -f "$OUT"; (cd $S && zip -qr -X "$OUT" mame); echo "wrote $OUT"; rm -rf $S
