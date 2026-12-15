@@ -37,6 +37,7 @@ const game_driver * const drivers[] =
 #else	/* DRIVER_RECURSIVE */
 
 	/* "Pacman hardware" games */
+	DRIVER( pdxtest )	/* Pandory DX self test */
 	DRIVER( puckman )	/* (c) 1980 Namco */
 	DRIVER( puckmana )	/* (c) 1980 Namco */
 	DRIVER( puckmanf )	/* hack */
