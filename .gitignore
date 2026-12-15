@@ -1,0 +1,8 @@
+
+# Pandory build outputs (never committed)
+/mamepandory
+/mame
+/obj/
+pandory/.build/
+pandory/last_gen.json
+pandory/mame.log
