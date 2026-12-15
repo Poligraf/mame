@@ -9,11 +9,14 @@ INSTALL
       <card>/pandory/mame/                 the emulator (do not rename)
       <card>/roms_pandory/scripts/mame.sh  start the game list
       <card>/roms_pandory/scripts/mame_test.sh  start the self test
+  Artwork layers (backdrops, overlays, bezels) are off for speed; set use_* to 1 in mame.ini to turn them on.
   Put your ROM zips in:   <card>/roms/mame2010/        (the launcher creates this folder if it is missing)
   Games that need a BIOS (Neo Geo: neogeo.zip) need it in the same folder. Use ROM sets that match MAME 0.139.
 
 START
   mame.sh       opens MAME's game list. Choose a game with up/down and accept with A (or K).
+  mame_speed.sh runs each game you have (or the ones you name) for 60 s with no speed limit and writes speed.txt:
+                "Average speed: 150%" = 1.5x full speed. Send speed.txt back.
   mame_test.sh  starts "Pandory DX Test": colour bars, a moving box, a square per button that lights when pressed,
                 and a beep while a button is held. Use it first to check picture, sound and buttons. Needs no ROM.
 
@@ -24,7 +27,8 @@ CONTROLS
              2 = Start 2            9 = Coin 2  (Start 2 also adds a coin)
   Service credit: backslash (\), Service/test mode: F2
   Menu:      press 1 and 2 together to open or close MAME's menu (inputs, dip switches, reset ...)
-  Pause:     the Pause key (P is player 2 button 6). Quit / back: the device menu button (or Esc on a keyboard).
+  Pause:     the Pause key (P is player 2 button 6). Quit the game: press both coin buttons (I and 9) together, or Esc on a keyboard. Menus: A/K = select. Show speed and frameskip on screen: press 1 and \ (service) together; it shows "speed 100%" and "auto 2/10" (frameskip in use).
+  Game list: Up/Down scroll through all your games (sorted by name), Left/Right jump a page of 15. "Exit" is the last entry (Up from the first game goes to it). Volume starts low (volume -20 in mame.ini; 0 = full, -32 = lowest).
   Players 3 and 4 have no keys. Games with a second joystick per player (twin stick) cannot use it with these keys.
 
 GAMES
@@ -36,6 +40,9 @@ IF SOMETHING DOES NOT WORK
     "ROM ... not found".
   * A game runs slowly:  press F11 to show the speed. The 1.2 GHz CPU runs most 8 and 16 bit games at full speed; the heaviest
     Neo Geo and CPS-1 games may skip frames. Frame skipping is automatic.
+  * Speed: MAME draws each frame at the game's own size (window 1, maximize 0 in mame.ini) and leaves the scaling to the
+    device's graphics chip. If the picture comes out small or not centred, set "window 0" and "maximize 1" in mame.ini to
+    go back to MAME's own (slower) scaling.
   * Config, high scores and saves are in this folder (cfg, nvram, sta).
   * Video: "video soft" is the tested default. "-video opengl" (gl4es) is included but untested; run it from a shell:
     ./mame -video opengl <game>

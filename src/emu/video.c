@@ -371,7 +371,7 @@ static void video_exit(running_machine &machine)
 		osd_ticks_t tps = osd_ticks_per_second();
 		double final_real_time = (double)global.overall_real_seconds + (double)global.overall_real_ticks / (double)tps;
 		double final_emu_time = attotime_to_double(global.overall_emutime);
-		mame_printf_info("Average speed: %.2f%% (%d seconds)\n", 100 * final_emu_time / final_real_time, attotime_add_attoseconds(global.overall_emutime, ATTOSECONDS_PER_SECOND / 2).seconds);
+		mame_printf_info("Average speed: %.2f%% (%d seconds) [%s]\n", 100 * final_emu_time / final_real_time, attotime_add_attoseconds(global.overall_emutime, ATTOSECONDS_PER_SECOND / 2).seconds, machine.gamedrv->name);
 	}
 }
 
