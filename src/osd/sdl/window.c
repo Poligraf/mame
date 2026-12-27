@@ -82,7 +82,8 @@ static sdl_window_info **last_window_ptr;
 
 // event handling
 static int multithreading_enabled;
-static osd_work_queue *work_queue;
+extern int render_copy_palettes;	// render.c
+#include "winthread.h"
 
 #if !(SDL_VERSION_ATLEAST(1,3,0))
 typedef int SDL_threadID;
@@ -155,7 +156,7 @@ INLINE void execute_async(osd_work_callback callback, worker_param *wp)
 	}
 	if (multithreading_enabled)
 	{
-		osd_work_item_queue(work_queue, callback, (void *) wp_temp, WORK_ITEM_FLAG_AUTO_RELEASE);
+		winthread_queue(callback, (void *) wp_temp);
 	} else
 		callback((void *) wp_temp, 0);
 }
@@ -217,11 +218,14 @@ int sdlwindow_init(running_machine *machine)
 	// if multithreading, create a thread to run the windows
 	if (multithreading_enabled)
 	{
+		// Pandory: the game changes its palette while the other thread draws with it: draw with a copy (render.c)
+		render_copy_palettes = 1;
+
 		// create a thread to run the windows from
-		work_queue = osd_work_queue_alloc(WORK_QUEUE_FLAG_IO);
-		if (work_queue == NULL)
+		if (winthread_start() != 0)
 			return 1;
-		osd_work_item_queue(work_queue, &sdlwindow_thread_id, NULL, WORK_ITEM_FLAG_AUTO_RELEASE);
+		winthread_queue(&sdlwindow_thread_id, NULL);
+		winthread_sync();		// window_threadid is read from here on
 	}
 	else
 	{
@@ -266,12 +270,7 @@ static void sdlwindow_sync(void)
 {
 	if (multithreading_enabled)
 	{
-		// Fallback
-		while (!osd_work_queue_wait(work_queue, osd_ticks_per_second()*10))
-		{
-			mame_printf_warning("sdlwindow_sync: Sleeping...\n");
-			osd_sleep(100000);
-		}
+		winthread_sync();
 	}
 }
 
@@ -285,6 +284,8 @@ static OSDWORK_CALLBACK( sdlwindow_exit_wt )
 {
 	if (SDLMAME_INIT_IN_WORKER_THREAD)
 		SDL_Quit();
+	else if (multithreading_enabled)
+		SDL_QuitSubSystem(SDL_INIT_VIDEO);	// Pandory: the thread that made the window (and its GL context) takes it down
 
 	if (param)
 		osd_free(param);
@@ -319,8 +320,7 @@ static void sdlwindow_exit(running_machine &machine)
 
 	if (multithreading_enabled)
 	{
-		osd_work_queue_wait(work_queue, 1000000);
-		osd_work_queue_free(work_queue);
+		winthread_end();
 	}
 	mame_printf_verbose("Leave sdlwindow_exit\n");
 
@@ -716,12 +716,8 @@ int sdlwindow_video_window_create(running_machine *machine, int index, sdl_monit
 
 	if (multithreading_enabled)
 	{
-		osd_work_item *wi;
-
-		wi = osd_work_item_queue(work_queue, &complete_create_wt, (void *) wp, 0);
-		sdlwindow_sync();
-		result = *((int *) (osd_work_item_result)(wi));
-		osd_work_item_release(wi);
+		winthread_queue(&complete_create_wt, (void *) wp);
+		result = *((int *) winthread_sync());
 	}
 	else
 		result = *((int *) complete_create_wt((void *) wp, 0));
