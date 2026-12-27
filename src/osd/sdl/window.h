@@ -70,6 +70,7 @@ struct _sdl_window_info
 
 	// rendering info
 	osd_event *			rendered_event;
+	osd_event *			source_event;	// Pandory: set when the drawing no longer reads the game's bitmap and palette
 	render_target *		target;
 	const render_primitive_list *primlist;
 

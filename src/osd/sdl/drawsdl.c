@@ -23,6 +23,9 @@
 // OSD headers
 #include "osdsdl.h"
 #include "window.h"
+#ifdef PANDORY_TEST_SLOW_DRAW
+#include <unistd.h>
+#endif
 
 //============================================================
 //  DEBUGGING
@@ -768,6 +771,9 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 	sdl->last_hofs = hofs;
 	sdl->last_vofs = vofs;
 
+#ifdef PANDORY_TEST_SLOW_DRAW	// tests only: a drawing thread that lags behind the game
+	usleep(PANDORY_TEST_SLOW_DRAW);
+#endif
 	osd_lock_acquire(window->primlist->lock);
 
 	// render to it
@@ -824,6 +830,7 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 	}
 
 	osd_lock_release(window->primlist->lock);
+	osd_event_set(window->source_event);
 
 	// unlock and flip
 #if (!SDL_VERSION_ATLEAST(1,3,0))
