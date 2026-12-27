@@ -19,7 +19,7 @@
 static struct drm_mode_modeinfo M[2] = {
  {.clock=7840,.hdisplay=384,.hsync_start=416,.hsync_end=444,.htotal=496,.vdisplay=224,.vsync_start=232,.vsync_end=233,.vtotal=245,.name="384x224"},
  {.clock=25175,.hdisplay=640,.hsync_start=656,.hsync_end=752,.htotal=800,.vdisplay=480,.vsync_start=490,.vsync_end=492,.vtotal=525,.name="640x480"}};
-static struct { void *p; size_t n; int w,h; } B[4096]; static int nb, live, pics, flips, myfd=-1, plane=77; static struct drm_mode_modeinfo cur;
+static struct { void *p; size_t n; int w,h; } B[4096]; static int nb, live, pics, flips, myfd=-1, plane=77, prim; static struct drm_mode_modeinfo cur;
 static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec/1e9;}
 static unsigned seq(void){ return (unsigned)(now()*cur.clock*1000.0/cur.htotal/cur.vtotal); }
 static void pic(int h){ char n[256];FILE*f;int x,y,w=B[h].w,pitch=((w*4+63)&~63)/4; const char*d=getenv("MOCK_DIR"); if(!d)return;
@@ -38,13 +38,13 @@ int ioctl(int fd, unsigned long rq, ...)
   case (unsigned)DRM_IOCTL_MODE_CREATE_DUMB:{struct drm_mode_create_dumb*d=a;d->pitch=(d->width*4+63)&~63;d->size=(uint64_t)d->pitch*d->height;d->handle=++nb;B[nb].n=d->size;B[nb].w=d->width;B[nb].h=d->height;live++;return 0;}
   case (unsigned)DRM_IOCTL_MODE_ADDFB:((struct drm_mode_fb_cmd*)a)->fb_id=1000+((struct drm_mode_fb_cmd*)a)->handle;return 0;
   case (unsigned)DRM_IOCTL_MODE_MAP_DUMB:((struct drm_mode_map_dumb*)a)->offset=((struct drm_mode_map_dumb*)a)->handle*4096ull;return 0;
-  case (unsigned)DRM_IOCTL_MODE_SETCRTC:{struct drm_mode_crtc*c=a;cur=c->mode;fprintf(stderr,"MOCK: mode %ux%u %u kHz, picture %u\n",cur.hdisplay,cur.vdisplay,cur.clock,c->fb_id);
+  case (unsigned)DRM_IOCTL_MODE_SETCRTC:{struct drm_mode_crtc*c=a;cur=c->mode;prim=c->fb_id;fprintf(stderr,"MOCK: mode %ux%u %u kHz, picture %u\n",cur.hdisplay,cur.vdisplay,cur.clock,c->fb_id);
     if(c->fb_id!=999&&(B[c->fb_id-1000].w!=cur.hdisplay||B[c->fb_id-1000].h!=cur.vdisplay)){fprintf(stderr,"MOCK: FAIL size\n");abort();}return 0;}
-  case (unsigned)DRM_IOCTL_MODE_PAGE_FLIP:{int h=((struct drm_mode_crtc_page_flip*)a)->fb_id-1000;if(B[h].w!=cur.hdisplay||B[h].h!=cur.vdisplay){fprintf(stderr,"MOCK: FAIL flip size\n");abort();}
+  case (unsigned)DRM_IOCTL_MODE_PAGE_FLIP:{if(!prim){errno=EBUSY;return -1;}int h=((struct drm_mode_crtc_page_flip*)a)->fb_id-1000;if(B[h].w!=cur.hdisplay||B[h].h!=cur.vdisplay){fprintf(stderr,"MOCK: FAIL flip size\n");abort();}
     if(++flips%atoi(getenv("MOCK_EVERY")?:"60")==0)pic(h);return 0;}
-  case (unsigned)DRM_IOCTL_MODE_GETPLANERESOURCES:{struct drm_mode_get_plane_res*r=a;if(r->count_planes)P32(r->plane_id_ptr)[0]=5;r->count_planes=1;return 0;}
-  case (unsigned)DRM_IOCTL_MODE_GETPLANE:((struct drm_mode_get_plane*)a)->fb_id=plane;return 0;
-  case (unsigned)DRM_IOCTL_MODE_SETPLANE:plane=((struct drm_mode_set_plane*)a)->fb_id;fprintf(stderr,"MOCK: SDL layer %s\n",plane?"on":"off");return 0;
+  case (unsigned)DRM_IOCTL_MODE_GETPLANERESOURCES:{struct drm_mode_get_plane_res*r=a;/* as on the box: the list holds the main layer (6) too */ if(r->count_planes>1){P32(r->plane_id_ptr)[0]=5;P32(r->plane_id_ptr)[1]=6;}r->count_planes=2;return 0;}
+  case (unsigned)DRM_IOCTL_MODE_GETPLANE:((struct drm_mode_get_plane*)a)->fb_id=((struct drm_mode_get_plane*)a)->plane_id==6?prim:plane;return 0;
+  case (unsigned)DRM_IOCTL_MODE_SETPLANE:{struct drm_mode_set_plane*q=a;if(q->plane_id==6)prim=q->fb_id;else plane=q->fb_id;fprintf(stderr,"MOCK: %s layer %s\n",q->plane_id==6?"MAIN":"SDL",q->fb_id?"on":"off");return 0;}
   case (unsigned)DRM_IOCTL_MODE_DESTROY_DUMB:live--;return 0;
   case (unsigned)DRM_IOCTL_WAIT_VBLANK:((union drm_wait_vblank*)a)->reply.sequence=seq();return 0;
   case (unsigned)DRM_IOCTL_MODE_RMFB:case (unsigned)DRM_IOCTL_SET_MASTER:return 0;}

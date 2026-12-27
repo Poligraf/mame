@@ -39,7 +39,7 @@ static crt_layout lay;
 static uint8_t *shadow;
 static uint32_t last_seq;
 static int have_seq;
-static unsigned long shown, dropped;
+static unsigned long shown, dropped, failed;
 
 static int xioctl(unsigned long rq, void *a)
 {
@@ -156,7 +156,8 @@ static int make_buffers(int w, int h)
 	return shadow ? 0 : -1;
 }
 
-/* SDL's window lies on a second layer above ours: switch that off. */
+/* SDL's window lies on a second layer above ours: switch that off. SDL asks for ALL layers on this file, so the list can hold
+ * our own main layer as well: that one must stay on (without it every flip fails with EBUSY and the screen is black). */
 static void hide_layers(void)
 {
 	uint32_t id[16]; unsigned i; struct drm_mode_get_plane_res pr;
@@ -166,7 +167,7 @@ static void hide_layers(void)
 	{
 		struct drm_mode_get_plane p; struct drm_mode_set_plane s;
 		memset(&p, 0, sizeof p); p.plane_id = id[i];
-		if (xioctl(DRM_IOCTL_MODE_GETPLANE, &p) < 0 || !p.fb_id) continue;
+		if (xioctl(DRM_IOCTL_MODE_GETPLANE, &p) < 0 || !p.fb_id || p.fb_id == buf[0].fb) continue;
 		memset(&s, 0, sizeof s); s.plane_id = id[i];
 		if (xioctl(DRM_IOCTL_MODE_SETPLANE, &s) < 0) LOG("layer %u stays on: %s\n", id[i], strerror(errno));
 	}
@@ -235,7 +236,7 @@ int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h)
 		free_buffers(); close_card(); return 0;
 	}
 	hide_layers();
-	active = 1; front = 0; have_seq = 0; shown = dropped = 0;
+	active = 1; front = 0; have_seq = 0; shown = dropped = failed = 0;
 	LOG("game %dx%d %.2f Hz%s -> mode %dx%d, %.3f kHz, %.2f Hz, picture %dx%d at %d,%d%s\n", gamew, gameh, hz, upright ? " upright" : "",
 		lay.t.hd, lay.t.vd, crt_hfreq(&lay.t) / 1000, crt_vfreq(&lay.t), lay.w, lay.h, lay.x, lay.y, lay.shrunk ? ", SHRUNK (too many lines for a TV)" : ", every line shown");
 	LOG("clock %d kHz, h %d %d %d %d, v %d %d %d %d\n", lay.t.clock, lay.t.hd, lay.t.hss, lay.t.hse, lay.t.ht, lay.t.vd, lay.t.vss, lay.t.vse, lay.t.vt);
@@ -268,7 +269,7 @@ void crtvideo_show(void)
 	memset(&f, 0, sizeof f); f.crtc_id = crtc_id; f.fb_id = buf[back].fb;
 	if (xioctl(DRM_IOCTL_MODE_PAGE_FLIP, &f) < 0)
 	{
-		if (errno != EBUSY && dropped++ == 0) LOG("PAGE_FLIP: %s\n", strerror(errno));
+		if (failed++ == 0) LOG("PAGE_FLIP: %s\n", strerror(errno));
 		return;
 	}
 	front = back; shown++;
@@ -281,5 +282,5 @@ void crtvideo_end(void)
 	restore_mode();
 	free_buffers();
 	close_card();
-	LOG("old mode back; %lu pictures shown, %lu left out\n", shown, dropped);
+	LOG("old mode back; %lu pictures shown, %lu left out, %lu failed\n", shown, dropped, failed);
 }
