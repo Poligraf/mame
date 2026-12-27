@@ -23,6 +23,7 @@
 // OSD headers
 #include "osdsdl.h"
 #include "window.h"
+#include "crtvideo.h"
 
 //============================================================
 //  DEBUGGING
@@ -42,6 +43,7 @@ typedef struct _sdl_scale_mode sdl_scale_mode;
 typedef struct _sdl_info sdl_info;
 struct _sdl_info
 {
+	int				crt, crt_w, crt_h;	// Pandory CRT build: drawn by crtvideo.c at this size
 	INT32				blittimer;
 	UINT32				extra_flags;
 
@@ -122,6 +124,7 @@ static void drawsdl_rgb555_draw_primitives(const render_primitive *primlist, voi
 // YUV overlays
 
 static void drawsdl_yuv_init(sdl_info *sdl);
+static void drawsdl_crt_begin(sdl_window_info *window);
 static void yuv_RGB_to_YV12(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
 static void yuv_RGB_to_YV12X2(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
 static void yuv_RGB_to_YUY2(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
@@ -491,7 +494,35 @@ static int drawsdl_window_create(sdl_window_info *window, int width, int height)
 	sdl->blittimer = 0;
 
 	drawsdl_yuv_init(sdl);
+	drawsdl_crt_begin(window);
 	return 0;
+}
+
+//============================================================
+//  drawsdl_crt_begin
+//  Pandory CRT build: a 15 kHz mode of the game's own size
+//============================================================
+
+static void drawsdl_crt_begin(sdl_window_info *window)
+{
+	sdl_info *sdl = (sdl_info *) window->dxdata;
+	running_machine *machine = window->machine;
+	int w, h, upright;
+	double hz = 60;
+
+	// one screen only: the first window
+	if (window->index != 0)
+		return;
+	render_target_get_minimum_size(window->target, &w, &h);
+	if (machine->primary_screen != NULL)
+	{
+		attoseconds_t period = machine->primary_screen->frame_period().attoseconds;
+		if (period > 0)
+			hz = ATTOSECONDS_TO_HZ(period);
+	}
+	// a vertical game, unless the user has turned the picture for a turned TV
+	upright = (machine->gamedrv->flags & ORIENTATION_SWAP_XY) != 0 && h > w;
+	sdl->crt = crtvideo_begin(w, h, hz, upright, &sdl->crt_w, &sdl->crt_h);
 }
 
 //============================================================
@@ -525,6 +556,7 @@ static void drawsdl_window_resize(sdl_window_info *window, int width, int height
 	{
 		yuv_overlay_init(window);
 	}
+	drawsdl_crt_begin(window);
 
 #endif
 }
@@ -541,6 +573,10 @@ static void drawsdl_window_destroy(sdl_window_info *window)
 	// skip if nothing
 	if (sdl == NULL)
 		return;
+
+	if (sdl->crt)
+		crtvideo_end();
+	sdl->crt = 0;
 
 #if (SDL_VERSION_ATLEAST(1,3,0))
 	SDL_SelectRenderer(window->sdl_window);
@@ -619,6 +655,13 @@ static const render_primitive_list *drawsdl_window_get_primitives(sdl_window_inf
 {
 	sdl_info *sdl = (sdl_info *) window->dxdata;
 
+	if (sdl->crt)
+	{
+		// the game fills exactly its own rectangle, pixel for pixel
+		render_target_set_bounds(window->target, sdl->crt_w, sdl->crt_h, 0);
+		return render_target_get_primitives(window->target);
+	}
+
 	if ((!window->fullscreen) || (video_config.switchres))
 	{
 		sdlwindow_blit_surface_size(window, window->width, window->height);
@@ -655,6 +698,16 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 	// if we haven't been created, just punt
 	if (sdl == NULL)
 		return 1;
+
+	if (sdl->crt)
+	{
+		surfptr = (UINT8 *)crtvideo_frame(&pitch);
+		osd_lock_acquire(window->primlist->lock);
+		drawsdl_rgb888_draw_primitives(window->primlist->head, surfptr, sdl->crt_w, sdl->crt_h, pitch / 4);
+		osd_lock_release(window->primlist->lock);
+		crtvideo_show();
+		return 0;
+	}
 
 	// lock it if we need it
 #if (!SDL_VERSION_ATLEAST(1,3,0))

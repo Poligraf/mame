@@ -271,6 +271,7 @@ OSDOBJS = \
 	$(SDLOBJ)/sound.o  \
 	$(SDLOBJ)/video.o \
 	$(SDLOBJ)/drawsdl.o \
+	$(SDLOBJ)/crtvideo.o \
 	$(SDLOBJ)/window.o \
 	$(SDLOBJ)/output.o
 
@@ -482,7 +483,9 @@ $(OBJ)/emu/video/tms9927.o : CCOMFLAGS += -Wno-error
 endif # solaris
 
 # drawSDL depends on the core software renderer, so make sure it exists
-$(SDLOBJ)/drawsdl.o : $(SRC)/emu/rendersw.c $(SDLSRC)/drawogl.c $(SDLSRC)/texcopy.c
+$(SDLOBJ)/crtvideo.o : $(SDLSRC)/crttiming.h $(SDLSRC)/crtvideo.h
+
+$(SDLOBJ)/drawsdl.o : $(SDLSRC)/crtvideo.h $(SRC)/emu/rendersw.c $(SDLSRC)/drawogl.c $(SDLSRC)/texcopy.c
 
 # draw13 depends on blit13.h
 $(SDLOBJ)/draw13.o : $(SDLSRC)/blit13.h
