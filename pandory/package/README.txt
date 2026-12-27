@@ -7,14 +7,16 @@ its own resolution, so no lines and no text are lost. It can be installed next t
 CRT TV
   Set the box to 384x224 (the CRT setting of the button on its back). HDMI must be unplugged.
   * Games with up to 244 lines: every line shown, at the game's own speed (Capcom, Neo Geo, Konami, Sega ...).
-  * Games with 245 to about 290 lines, mostly vertical games such as Pac-Man (288): every line shown, but the TV runs slower,
-    down to 50 Hz. The game keeps its speed; some pictures are left out. A TV that only takes 60 Hz may roll:
-    set MAME_CRT_MINHZ=57 in mame_crt.sh.
-  * Games with more lines than that are shrunk to 240 lines, so small text gets soft.
+  * Games with 245 to about 297 lines, such as Pac-Man (288): every line shown, but the TV runs slower, down to 50 Hz.
+    The game keeps its speed; some pictures are left out.
+  * Games with more lines (1941, DoDonPachi, Paperboy ...) are fitted into 288 lines. Lines are mixed, none is dropped, so
+    the text can be read; it is a little softer than on the original screen.
+  * A TV that only takes 60 Hz may roll with the last two kinds: set MAME_CRT_MINHZ=57 in mame_crt.sh.
   The TV hides the edges? Set MAME_CRT_WIDTH, MAME_CRT_X and MAME_CRT_Y in mame_crt.sh.
-  Leaving a game puts the old mode back. If the picture rolls, quit the game or switch the box off: nothing is saved.
+  Leaving a game puts the old mode back. This build only ever sets modes a 15 kHz TV can show, so it is not for VGA monitors:
+  use the normal MAME there.
   STATUS: not yet tested on a real CRT. All modes keep the line frequency of the box's own CRT mode.
-On a VGA monitor or HDMI this build behaves like the normal one.
+With HDMI connected it shows the normal picture.
 
 INSTALL
   Copy the two folders in this zip onto the card root (usb / sd card), keeping the layout:

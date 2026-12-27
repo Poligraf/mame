@@ -29,11 +29,10 @@ export SDL_VIDEODRIVER=kmsdrm
 # export SDL12COMPAT_DEBUG_LOGGING=1    # sdl12-compat log lines in mame_crt.log (leave commented in releases)
 export HOME="$GAME_DIR"
 # Picture settings for CRT TVs. Remove the # to use one. Every game's mode is logged in mame_crt.log ("crt: ...").
-# export MAME_CRT=0            # 0: off, MAME's normal scaled picture
 # export MAME_CRT_WIDTH=94     # picture width in percent (88 to 108): smaller when the TV hides the left and right edges
 # export MAME_CRT_X=0          # move the picture right (minus: left), in pixels
 # export MAME_CRT_Y=0          # move the picture down (minus: up), in lines
-# export MAME_CRT_MINHZ=57     # for TVs that cannot show 50 Hz: games with more than about 256 lines are then shrunk
+# export MAME_CRT_MINHZ=57     # for TVs that cannot show 50 Hz: games with more than about 258 lines are then shrunk
 echo "=== $(date) mame_crt $* (roms: $ROMS) ===" >> "$LOG"
 # Sound (playbook 8.1): the stock sound setup first. SDL's "default" can be busy on the cabinet ("Device or resource busy").
 [ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
