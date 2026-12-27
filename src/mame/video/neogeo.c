@@ -38,6 +38,8 @@ static UINT16 get_videoram_data( running_machine *machine )
 static void set_videoram_data( running_machine *machine, UINT16 data)
 {
 	neogeo_state *state = (neogeo_state *)machine->driver_data;
+	if ((state->videoram_offset & 0xfe00) == 0x8200 && state->videoram[state->videoram_offset] != data)
+		state->sprite_blocks_dirty = 1;
 	state->videoram[state->videoram_offset] = data;
 
 	/* auto increment/decrement the current offset - A15 is NOT effected */
@@ -152,6 +154,12 @@ static STATE_POSTLOAD( regenerate_pens )
 
 	for (i = 0; i < NUM_PENS; i++)
 		state->pens[i] = get_pen(machine, state->palettes[state->palette_bank][i]);
+}
+
+
+static STATE_POSTLOAD( sprite_blocks_postload )
+{
+	((neogeo_state *)machine->driver_data)->sprite_blocks_dirty = 1;
 }
 
 
@@ -326,6 +334,14 @@ static void draw_fixed_layer( running_machine *machine, bitmap_t *bitmap, int sc
 
 			UINT8 *gfx = &gfx_base[((code << 5) | (scanline & 0x07)) & addr_mask];
 			pen_t *char_pens = &state->pens[code_and_palette >> 12 << 4];
+
+			/* Pandory: most of this layer is empty */
+			if ((gfx[0x00] | gfx[0x08] | gfx[0x10] | gfx[0x18]) == 0)
+			{
+				pixel_addr += 8;
+				video_data = video_data + 0x20;
+				continue;
+			}
 
 			for (i = 0; i < 4; i++)
 			{
@@ -545,6 +561,12 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 						for (i = 0; i < 8; i++)
 						{
 							UINT8 b = gfx[i];
+							/* four empty bytes (eight pixels) at once: sprites are often mostly empty */
+							if (!(i & 3) && *(const UINT32 *)&gfx[i] == 0)
+							{
+								i += 3;
+								continue;
+							}
 							if (b & 0x0f)
 								pixel_addr[2 * i] = line_pens[b & 0x0f];
 							if (b & 0xf0)
@@ -556,6 +578,11 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 						for (i = 0; i < 8; i++)
 						{
 							UINT8 b = gfx[7 - i];
+							if (!(i & 3) && *(const UINT32 *)&gfx[4 - i] == 0)
+							{
+								i += 3;
+								continue;
+							}
 							if (b & 0xf0)
 								pixel_addr[2 * i] = line_pens[b >> 4];
 							if (b & 0x0f)
@@ -616,23 +643,15 @@ static void draw_sprites( running_machine *machine, bitmap_t *bitmap, int scanli
 }
 
 
-static void parse_sprites( running_machine *machine, int scanline )
+/* Pandory: the list used to be made from all 381 sprites on every line. Chained sprites share their Y and height, so the
+   sprites are kept as blocks (skipping those with 0 rows), rebuilt only when their Y control words change. Same list. */
+static void find_sprite_blocks( neogeo_state *state )
 {
-	neogeo_state *state = (neogeo_state *)machine->driver_data;
 	UINT16 sprite_number;
 	int y = 0;
 	int rows = 0;
-	UINT16 *sprite_list;
+	int n = 0;
 
-	int active_sprite_count = 0;
-
-	/* select the active list */
-	if (scanline & 0x01)
-		sprite_list = &state->videoram[0x8680];
-	else
-		sprite_list = &state->videoram[0x8600];
-
-	/* scan all sprites */
 	for (sprite_number = 0; sprite_number < MAX_SPRITES_PER_SCREEN; sprite_number++)
 	{
 		UINT16 y_control = state->videoram[0x8200 | sprite_number];
@@ -643,24 +662,60 @@ static void parse_sprites( running_machine *machine, int scanline )
 			y = 0x200 - (y_control >> 7);
 			rows = y_control & 0x3f;
 		}
+		else if (rows != 0)
+		{
+			state->sprite_block[n - 1].count++;
+			continue;
+		}
 
 		/* skip sprites with 0 rows */
 		if (rows == 0)
 			continue;
 
-		if (!sprite_on_scanline(scanline, y, rows))
+		state->sprite_block[n].first = sprite_number;
+		state->sprite_block[n].count = 1;
+		state->sprite_block[n].y = y;
+		state->sprite_block[n].rows = rows;
+		n++;
+	}
+
+	state->sprite_block_count = n;
+	state->sprite_blocks_dirty = 0;
+}
+
+
+static void parse_sprites( running_machine *machine, int scanline )
+{
+	neogeo_state *state = (neogeo_state *)machine->driver_data;
+	int block;
+	UINT16 *sprite_list;
+
+	int active_sprite_count = 0;
+
+	/* select the active list */
+	if (scanline & 0x01)
+		sprite_list = &state->videoram[0x8680];
+	else
+		sprite_list = &state->videoram[0x8600];
+
+	if (state->sprite_blocks_dirty)
+		find_sprite_blocks(state);
+
+	for (block = 0; block < state->sprite_block_count && active_sprite_count < MAX_SPRITES_PER_LINE; block++)
+	{
+		const neogeo_sprite_block *b = &state->sprite_block[block];
+		int i, count;
+
+		if (!sprite_on_scanline(scanline, b->y, b->rows))
 			continue;
 
-		/* sprite is on this scanline, add it to active list */
-		*sprite_list = sprite_number;
-
-		sprite_list++;
-
-		/* increment sprite count, and if we reached the max, bail out */
-		active_sprite_count++;
-
-		if (active_sprite_count == MAX_SPRITES_PER_LINE)
-			break;
+		/* these sprites are on this scanline, add them to the active list, up to its maximum */
+		count = b->count;
+		if (count > MAX_SPRITES_PER_LINE - active_sprite_count)
+			count = MAX_SPRITES_PER_LINE - active_sprite_count;
+		for (i = 0; i < count; i++)
+			*sprite_list++ = b->first + i;
+		active_sprite_count += count;
 	}
 
 	/* fill the rest of the sprite list with 0, including one extra entry */
@@ -905,6 +960,7 @@ VIDEO_START( neogeo )
 	memset(state->palettes[1], 0x00, NUM_PENS * sizeof(UINT16));
 	memset(state->pens, 0x00, NUM_PENS * sizeof(pen_t));
 	memset(state->videoram, 0x00, 0x20000);
+	state->sprite_blocks_dirty = 1;
 
 	compute_rgb_weights(machine);
 	create_sprite_line_timer(machine);
@@ -936,6 +992,7 @@ VIDEO_START( neogeo )
 	state_save_register_global(machine, state->auto_animation_frame_counter);
 
 	state_save_register_postload(machine, regenerate_pens, NULL);
+	state_save_register_postload(machine, sprite_blocks_postload, NULL);
 
 	state->region_zoomy = memory_region(machine, "zoomy");
 }

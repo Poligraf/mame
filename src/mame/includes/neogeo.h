@@ -28,6 +28,15 @@
 
 
 
+/* Pandory: a run of chained sprites with the same Y and height (see find_sprite_blocks) */
+typedef struct _neogeo_sprite_block neogeo_sprite_block;
+struct _neogeo_sprite_block
+{
+	UINT16     first, count;
+	INT16      y, rows;
+};
+
+
 class neogeo_state
 {
 public:
@@ -50,6 +59,10 @@ public:
 	UINT16     videoram_read_buffer;
 	UINT16     videoram_modulo;
 	UINT16     videoram_offset;
+
+	neogeo_sprite_block sprite_block[381];		/* made from videoram, not saved */
+	int        sprite_block_count;
+	int        sprite_blocks_dirty;
 
 	UINT8      fixed_layer_source;
 
