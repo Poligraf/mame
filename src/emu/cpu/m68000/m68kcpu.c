@@ -1295,6 +1295,7 @@ static CPU_INIT( m68000 )
 	m68k->cpu_type         = CPU_TYPE_000;
 	m68k->dasm_type        = M68K_CPU_TYPE_68000;
 	m68k->memory           = interface_d16;
+	m68k->plain_fetch      = 1;
 	m68k->sr_mask          = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[0];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[0];
@@ -1340,6 +1341,7 @@ static CPU_INIT( m68008 )
 	m68k->cpu_type         = CPU_TYPE_008;
 	m68k->dasm_type        = M68K_CPU_TYPE_68008;
 	m68k->memory           = interface_d8;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[0];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[0];
@@ -1389,6 +1391,7 @@ static CPU_INIT( m68010 )
 	m68k->cpu_type         = CPU_TYPE_010;
 	m68k->dasm_type        = M68K_CPU_TYPE_68010;
 	m68k->memory           = interface_d16;
+	m68k->plain_fetch      = 1;
 	m68k->sr_mask          = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[1];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[1];
@@ -1434,6 +1437,7 @@ static CPU_INIT( m68020 )
 	m68k->cpu_type         = CPU_TYPE_020;
 	m68k->dasm_type        = M68K_CPU_TYPE_68020;
 	m68k->memory           = interface_d32;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[2];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[2];
@@ -1482,6 +1486,7 @@ static CPU_INIT( m68020pmmu )
 
 	m68k->has_pmmu	       = 1;
 	m68k->memory           = interface_d32_mmu;
+	m68k->plain_fetch      = 0;
 }
 
 CPU_GET_INFO( m68020pmmu )
@@ -1511,6 +1516,7 @@ static CPU_INIT( m68ec020 )
 	m68k->cpu_type         = CPU_TYPE_EC020;
 	m68k->dasm_type        = M68K_CPU_TYPE_68EC020;
 	m68k->memory           = interface_d32;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[2];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[2];
@@ -1558,6 +1564,7 @@ static CPU_INIT( m68030 )
 	m68k->cpu_type         = CPU_TYPE_030;
 	m68k->dasm_type        = M68K_CPU_TYPE_68030;
 	m68k->memory           = interface_d32_mmu;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[3];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[3];
@@ -1611,6 +1618,7 @@ static CPU_INIT( m68ec030 )
 	m68k->cpu_type         = CPU_TYPE_EC030;
 	m68k->dasm_type        = M68K_CPU_TYPE_68EC030;
 	m68k->memory           = interface_d32;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[3];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[3];
@@ -1655,6 +1663,7 @@ static CPU_INIT( m68040 )
 	m68k->cpu_type         = CPU_TYPE_040;
 	m68k->dasm_type        = M68K_CPU_TYPE_68040;
 	m68k->memory           = interface_d32_mmu;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[4];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[4];
@@ -1707,6 +1716,7 @@ static CPU_INIT( m68ec040 )
 	m68k->cpu_type         = CPU_TYPE_EC040;
 	m68k->dasm_type        = M68K_CPU_TYPE_68EC040;
 	m68k->memory           = interface_d32;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[4];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[4];
@@ -1751,6 +1761,7 @@ static CPU_INIT( m68lc040 )
 	m68k->cpu_type         = CPU_TYPE_LC040;
 	m68k->dasm_type        = M68K_CPU_TYPE_68LC040;
 	m68k->memory           = interface_d32;
+	m68k->plain_fetch      = 0;
 	m68k->sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
 	m68k->cyc_instruction  = m68ki_cycles[4];
 	m68k->cyc_exception    = m68ki_exception_cycle_table[4];

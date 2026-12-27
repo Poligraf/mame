@@ -1349,6 +1349,12 @@ INLINE void chan_calc(FM_OPN *OPN, FM_CH *CH, int chnum)
 
 	UINT32 AM = LFO_AM >> CH->ams;
 
+	/* Pandory: four operators too quiet to be heard and nothing left in feedback and delay: adds exactly 0 (AM can only make an
+       operator quieter). Only the phases go on. */
+	if (CH->SLOT[SLOT1].vol_out >= ENV_QUIET && CH->SLOT[SLOT2].vol_out >= ENV_QUIET &&
+		CH->SLOT[SLOT3].vol_out >= ENV_QUIET && CH->SLOT[SLOT4].vol_out >= ENV_QUIET &&
+		(CH->op1_out[0] | CH->op1_out[1] | CH->mem_value) == 0)
+		goto phases;
 
 	m2 = c1 = c2 = mem = 0;
 
@@ -1395,6 +1401,7 @@ INLINE void chan_calc(FM_OPN *OPN, FM_CH *CH, int chnum)
 	/* store current MEM */
 	CH->mem_value = mem;
 
+phases:
 	/* update phase counters AFTER output calculations */
 	if(CH->pms)
 	{
