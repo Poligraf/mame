@@ -630,6 +630,7 @@ struct _m68ki_cpu_core
 	legacy_cpu_device *device;
 	const address_space *program;
 	m68k_memory_interface memory;
+	UINT8 plain_fetch;							// 16-bit program memory without address swapping: see m68ki_fetch_16()
 	offs_t encrypted_start;
 	offs_t encrypted_end;
 
@@ -821,6 +822,16 @@ INLINE void m68kx_write_memory_32_pd(m68ki_cpu_core *m68k, unsigned int address,
 
 /* ---------------------------- Read Immediate ---------------------------- */
 
+/* Pandory: every instruction word came through two calls. Plain 16-bit program memory is read right here (the same test and the same read
+ * as memory_decrypted_read_word()); anything else still goes through the memory interface. */
+INLINE UINT32 m68ki_fetch_16(m68ki_cpu_core *m68k, offs_t address)
+{
+	const address_space *space = m68k->program;
+	if (m68k->plain_fetch && !memory_address_outside_direct_region(space, address))
+		return *(UINT16 *)&space->direct.decrypted[address & space->direct.bytemask];
+	return (*m68k->memory.readimm16)(space, address);
+}
+
 /* Handles all immediate reads, does address error check, function code setting,
  * and prefetching if they are enabled in m68kconf.h
  */
@@ -833,12 +844,12 @@ INLINE UINT32 m68ki_read_imm_16(m68ki_cpu_core *m68k)
 	if(REG_PC != m68k->pref_addr)
 	{
 		m68k->pref_addr = REG_PC;
-		m68k->pref_data = (*m68k->memory.readimm16)(m68k->program, m68k->pref_addr);
+		m68k->pref_data = m68ki_fetch_16(m68k, m68k->pref_addr);
 	}
 	result = MASK_OUT_ABOVE_16(m68k->pref_data);
 	REG_PC += 2;
 	m68k->pref_addr = REG_PC;
-	m68k->pref_data = (*m68k->memory.readimm16)(m68k->program, m68k->pref_addr);
+	m68k->pref_data = m68ki_fetch_16(m68k, m68k->pref_addr);
 	return result;
 }
 
@@ -851,17 +862,17 @@ INLINE UINT32 m68ki_read_imm_32(m68ki_cpu_core *m68k)
 	if(REG_PC != m68k->pref_addr)
 	{
 		m68k->pref_addr = REG_PC;
-		m68k->pref_data = (*m68k->memory.readimm16)(m68k->program, m68k->pref_addr);
+		m68k->pref_data = m68ki_fetch_16(m68k, m68k->pref_addr);
 	}
 	temp_val = MASK_OUT_ABOVE_16(m68k->pref_data);
 	REG_PC += 2;
 	m68k->pref_addr = REG_PC;
-	m68k->pref_data = (*m68k->memory.readimm16)(m68k->program, m68k->pref_addr);
+	m68k->pref_data = m68ki_fetch_16(m68k, m68k->pref_addr);
 
 	temp_val = MASK_OUT_ABOVE_32((temp_val << 16) | MASK_OUT_ABOVE_16(m68k->pref_data));
 	REG_PC += 2;
 	m68k->pref_addr = REG_PC;
-	m68k->pref_data = (*m68k->memory.readimm16)(m68k->program, m68k->pref_addr);
+	m68k->pref_data = m68ki_fetch_16(m68k, m68k->pref_addr);
 
 	return temp_val;
 }

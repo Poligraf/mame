@@ -1680,14 +1680,25 @@ INLINE signed int op_calc1(YM2151Operator * OP, unsigned int env, signed int pm)
 
 #define volume_calc(OP) ((OP)->tl + ((UINT32)(OP)->volume) + (AM & (OP)->AMmask))
 
+/* Pandory: a channel whose four operators are all too quiet to be heard and that has nothing left in its feedback and delay adds
+   exactly 0 and changes nothing (AM can only make an operator quieter) */
+INLINE int chan_silent(const YM2151Operator *op)
+{
+	return op[0].tl + (UINT32)op[0].volume >= ENV_QUIET && op[1].tl + (UINT32)op[1].volume >= ENV_QUIET &&
+		op[2].tl + (UINT32)op[2].volume >= ENV_QUIET && op[3].tl + (UINT32)op[3].volume >= ENV_QUIET &&
+		(op->fb_out_prev | op->fb_out_curr | op->mem_value) == 0;
+}
+
 INLINE void chan_calc(unsigned int chan)
 {
 	YM2151Operator *op;
 	unsigned int env;
 	UINT32 AM = 0;
 
-	m2 = c1 = c2 = mem = 0;
 	op = &PSG->oper[chan*4];	/* M1 */
+	if (chan_silent(op))
+		return;
+	m2 = c1 = c2 = mem = 0;
 
 	*op->mem_connect = op->mem_value;	/* restore delayed sample (MEM) value to m2 or c2 */
 
@@ -1735,8 +1746,10 @@ INLINE void chan7_calc(void)
 	unsigned int env;
 	UINT32 AM = 0;
 
-	m2 = c1 = c2 = mem = 0;
 	op = &PSG->oper[7*4];		/* M1 */
+	if (!(PSG->noise & 0x80) && chan_silent(op))
+		return;
+	m2 = c1 = c2 = mem = 0;
 
 	*op->mem_connect = op->mem_value;	/* restore delayed sample (MEM) value to m2 or c2 */
 
