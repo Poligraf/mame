@@ -693,6 +693,7 @@ int sdlwindow_video_window_create(running_machine *machine, int index, sdl_monit
 
 	// create an event that we can use to skip blitting
 	window->rendered_event = osd_event_alloc(FALSE, TRUE);
+	window->source_event = osd_event_alloc(TRUE, TRUE);
 
 	// load the layout
 	window->target = render_target_alloc(machine, NULL, FALSE);
@@ -790,6 +791,7 @@ static void sdlwindow_video_window_destroy(running_machine *machine, sdl_window_
 
 	// free the event
 	osd_event_free(window->rendered_event);
+	osd_event_free(window->source_event);
 
 	// free the window itself
 	global_free(window);
@@ -996,8 +998,14 @@ void sdlwindow_video_window_update(running_machine *machine, sdl_window_info *wi
 			wp.window = window;
 			wp.machine = machine;
 
+			osd_event_reset(window->source_event);
 			execute_async(&draw_video_contents_wt, &wp);
 		}
+
+		// Pandory: this picture is left out, the last one is still on its way. But the game paints its next one over the bitmap
+		// that is being drawn from: wait until that has been read (not until it is shown)
+		else
+			osd_event_wait(window->source_event, osd_ticks_per_second() * 10);
 	}
 }
 
@@ -1165,6 +1173,7 @@ static OSDWORK_CALLBACK( draw_video_contents_wt )
 			window->draw(window, dc, update);
 	}
 
+	osd_event_set(window->source_event);
 	/* all done, ready for next */
 	osd_event_set(window->rendered_event);
 	osd_free(wp);

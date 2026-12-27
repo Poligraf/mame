@@ -52,8 +52,7 @@ IF SOMETHING DOES NOT WORK
   * Speed: MAME draws each frame at the game's own size (window 1, maximize 0 in mame.ini) and leaves the scaling to the
     device's graphics chip. If the picture comes out small or not centred, set "window 0" and "maximize 1" in mame.ini to
     go back to MAME's own (slower) scaling.
-  * The picture is drawn on a second core ("multithreading 1" in mame.ini). If the picture misbehaves, set it to 0: slower,
-    but everything runs on one core as before.
+  * Leave "multithreading 0" in mame.ini: on a TV this build draws on a second core in its own way.
   * Config, high scores and saves are in this folder (cfg, nvram, sta).
   * Video: "video soft" is the tested default. "-video opengl" (gl4es) is included but untested; run it from a shell:
     ./mame -video opengl <game>
