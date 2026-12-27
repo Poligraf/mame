@@ -313,6 +313,10 @@ static void show(void)
 		return;
 	}
 	front = back; shown++;
+	/* The flip may have waited for the refresh. Count from the refresh it is now, or the next picture looks due, waits as well, and
+	 * the game is tied to the display's speed from then on. */
+	memset(&v, 0, sizeof v); v.request.type = _DRM_VBLANK_RELATIVE;
+	if (have_seq && xioctl(DRM_IOCTL_WAIT_VBLANK, &v) == 0) last_seq = v.reply.sequence;
 }
 
 static void *work(void *unused)
