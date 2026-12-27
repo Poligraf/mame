@@ -6,15 +6,15 @@
 #   OUT=mame.zip
 #   ALTBIN=<file>               optional second build, shipped as mame_arm for speed comparison
 set -e
-BIN=${BIN:-./mame}; PRECOMP=${PRECOMP:?set PRECOMP to precompiles_sdl1_with_gl4es}; OUT=${OUT:-$(pwd)/mame.zip}
+BIN=${BIN:-./mame}; PRECOMP=${PRECOMP:?set PRECOMP to precompiles_sdl1_with_gl4es}; OUT=${OUT:-$(pwd)/mame_crt.zip}
 STRIP=${STRIP:-/opt/pandorydx/existing_toolchain_gcc_6.3.1_linaro/bin/arm-linux-gnueabihf-strip}
 P=pandory/package; S=$(mktemp -d)
-mkdir -p $S/mame/pandory/mame/libs $S/mame/pandory/mame/ctrlr $S/mame/pandory/mame/licenses $S/mame/roms_pandory/scripts
-cp $BIN $S/mame/pandory/mame/mame; $STRIP --strip-unneeded $S/mame/pandory/mame/mame
-cp $PRECOMP/libSDL-1.2.so.0 $S/mame/pandory/mame/libs/
-$STRIP --strip-unneeded -o $S/mame/pandory/mame/libs/libGL.so.1 $PRECOMP/libGL.so.1
-cp $P/pandory.cfg $S/mame/pandory/mame/ctrlr/; cp $P/mame.ini $P/README.txt $P/games.txt $S/mame/pandory/mame/
-cp docs/license.txt $S/mame/pandory/mame/LICENSE.txt; cp $P/licenses/* $S/mame/pandory/mame/licenses/
-cp $P/mame.sh $S/mame/roms_pandory/scripts/
-[ -n "$ALTBIN" ] && { cp "$ALTBIN" $S/mame/pandory/mame/mame_arm; $STRIP --strip-unneeded $S/mame/pandory/mame/mame_arm; chmod +x $S/mame/pandory/mame/mame_arm; }; chmod +x $S/mame/pandory/mame/mame $S/mame/roms_pandory/scripts/*.sh
-rm -f "$OUT"; (cd $S && zip -qr -X "$OUT" mame); echo "wrote $OUT"; rm -rf $S
+mkdir -p $S/mame_crt/pandory/mame_crt/libs $S/mame_crt/pandory/mame_crt/ctrlr $S/mame_crt/pandory/mame_crt/licenses $S/mame_crt/roms_pandory/scripts
+cp $BIN $S/mame_crt/pandory/mame_crt/mame; $STRIP --strip-unneeded $S/mame_crt/pandory/mame_crt/mame
+cp $PRECOMP/libSDL-1.2.so.0 $S/mame_crt/pandory/mame_crt/libs/
+$STRIP --strip-unneeded -o $S/mame_crt/pandory/mame_crt/libs/libGL.so.1 $PRECOMP/libGL.so.1
+cp $P/pandory.cfg $S/mame_crt/pandory/mame_crt/ctrlr/; cp $P/mame.ini $P/README.txt $P/games.txt $S/mame_crt/pandory/mame_crt/
+cp docs/license.txt $S/mame_crt/pandory/mame_crt/LICENSE.txt; cp $P/licenses/* $S/mame_crt/pandory/mame_crt/licenses/
+cp $P/mame_crt.sh $S/mame_crt/roms_pandory/scripts/
+[ -n "$ALTBIN" ] && { cp "$ALTBIN" $S/mame_crt/pandory/mame_crt/mame_arm; $STRIP --strip-unneeded $S/mame_crt/pandory/mame_crt/mame_arm; chmod +x $S/mame_crt/pandory/mame_crt/mame_arm; }; chmod +x $S/mame_crt/pandory/mame_crt/mame $S/mame_crt/roms_pandory/scripts/*.sh
+rm -f "$OUT"; (cd $S && zip -qr -X "$OUT" mame_crt); echo "wrote $OUT"; rm -rf $S

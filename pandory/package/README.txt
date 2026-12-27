@@ -1,19 +1,31 @@
-MAME 0.139 (2010) for the Pandory DX
-====================================
+MAME 0.139 (2010) for the Pandory DX, CRT build
+===============================================
 
-An arcade emulator with every game driver of MAME 0.139 (about 8,800 sets, see games.txt) and a built-in self test that
-needs no ROM. Built from the official MAME 0.139 source with a small set of Pandory patches (see "Source" below).
+The same emulator and the same ROM sets as the normal Pandory MAME. The difference: on a 15 kHz CRT TV every game gets
+its own resolution, so no lines and no text are lost. It can be installed next to the normal one.
+
+CRT TV
+  Set the box to 384x224 (the CRT setting of the button on its back). HDMI must be unplugged.
+  * Games with up to 244 lines: every line shown, at the game's own speed (Capcom, Neo Geo, Konami, Sega ...).
+  * Games with 245 to about 290 lines, mostly vertical games such as Pac-Man (288): every line shown, but the TV runs slower,
+    down to 50 Hz. The game keeps its speed; some pictures are left out. A TV that only takes 60 Hz may roll:
+    set MAME_CRT_MINHZ=57 in mame_crt.sh.
+  * Games with more lines than that are shrunk to 240 lines, so small text gets soft.
+  The TV hides the edges? Set MAME_CRT_WIDTH, MAME_CRT_X and MAME_CRT_Y in mame_crt.sh.
+  Leaving a game puts the old mode back. If the picture rolls, quit the game or switch the box off: nothing is saved.
+  STATUS: not yet tested on a real CRT. All modes keep the line frequency of the box's own CRT mode.
+On a VGA monitor or HDMI this build behaves like the normal one.
 
 INSTALL
   Copy the two folders in this zip onto the card root (usb / sd card), keeping the layout:
-      <card>/pandory/mame/                 the emulator (do not rename)
-      <card>/roms_pandory/scripts/mame.sh  start the game list
+      <card>/pandory/mame_crt/                 the emulator (do not rename)
+      <card>/roms_pandory/scripts/mame_crt.sh  start the game list
   Artwork layers (backdrops, overlays, bezels) are off for speed; set use_* to 1 in mame.ini to turn them on.
   Put your ROM zips in:   <card>/roms/mame2010/        (the launcher creates this folder if it is missing)
   Games that need a BIOS (Neo Geo: neogeo.zip) need it in the same folder. Use ROM sets that match MAME 0.139.
 
 START
-  mame.sh       opens MAME's game list. Choose a game with up/down and accept with A (or K).
+  mame_crt.sh       opens MAME's game list. Choose a game with up/down and accept with A (or K).
 
 CONTROLS
   Player 1:  arrows = move          A B C D E F = buttons 1-6
@@ -31,7 +43,7 @@ GAMES
   Heavy late-90s boards (3D polygons, 32 bit CPUs) will not run at full speed on this CPU; 8 and 16 bit games mostly do.
 
 IF SOMETHING DOES NOT WORK
-  * Black screen or nothing starts:  open mame.log in this folder and send it. Games whose ROMs do not match 0.139 show
+  * Black screen or nothing starts:  open mame_crt.log in this folder and send it. Games whose ROMs do not match 0.139 show
     "ROM ... not found".
   * A game runs slowly:  press F11 to show the speed. The 1.2 GHz CPU runs most 8 and 16 bit games at full speed; the heaviest
     Neo Geo and CPS-1 games may skip frames. Frame skipping is automatic.
@@ -43,7 +55,7 @@ IF SOMETHING DOES NOT WORK
     ./mame -video opengl <game>
 
 FILES CREATED
-  mame.log (kept small), cfg/ nvram/ sta/ snap/ diff/ memcard/ comment/  (high scores, settings, saves, screenshots)
+  mame_crt.log (kept small), cfg/ nvram/ sta/ snap/ diff/ memcard/ comment/  (high scores, settings, saves, screenshots)
 
 SOURCE AND LICENSES
   MAME 0.139 (c) the MAME team, license: LICENSE.txt (non-commercial; do not sell). Source: https://github.com/mamedev/mame (tag mame0139).
