@@ -2307,6 +2307,12 @@ static void FUNC_PREFIX(setup_and_draw_textured_quad)(const render_primitive *pr
 		setup.startv -= 0x8000;
 	}
 
+#ifdef SHRINK_QUAD
+	/* Pandory: a game with more lines than the display: mixed instead of dropped */
+	if (SHRINK_QUAD(prim, (PIXEL_TYPE *)dstdata, pitch, &setup))
+		return;
+#endif
+
 	/* render based on the texture coordinates */
 	switch (prim->flags & (PRIMFLAG_TEXFORMAT_MASK | PRIMFLAG_BLENDMODE_MASK))
 	{
@@ -2428,5 +2434,6 @@ static void FUNC_PREFIX(draw_primitives)(const render_primitive *primlist, void 
 #undef DSTSHIFT_B
 
 #undef NO_DEST_READ
+#undef SHRINK_QUAD
 
 #undef VARIABLE_SHIFT

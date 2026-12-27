@@ -6,7 +6,11 @@
 int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h);
 /* XRGB8888, *pitch in bytes; ordinary cached memory */
 void *crtvideo_frame(int *pitch);
-void crtvideo_show(void);
+/* draws the next picture with draw(param) and shows it, on another core: returns at once. Before anything the drawing reads is
+ * changed or freed: crtvideo_wait(). */
+void crtvideo_draw(void (*draw)(void *), void *param);
+void crtvideo_wait(void);
+int crtvideo_threaded(void);
 void crtvideo_end(void);
 
 #endif

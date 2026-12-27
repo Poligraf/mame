@@ -2672,6 +2672,10 @@ void render_texture_hq_scale(bitmap_t *dest, const bitmap_t *source, const recta
     adjusted palette for a texture
 -------------------------------------------------*/
 
+/* Pandory: a palette passed on as it is changes while the game goes on. An OSD layer that draws on another thread sets this: every
+   primitive then gets a copy that only changes in render_target_get_primitives() */
+int render_copy_palettes;
+
 static const rgb_t *texture_get_adjusted_palette(render_texture *texture, render_container *container)
 {
 	const rgb_t *adjusted;
@@ -2687,7 +2691,7 @@ static const rgb_t *texture_get_adjusted_palette(render_texture *texture, render
 			/* if no adjustment necessary, return the raw palette */
 			assert(texture->palette != NULL);
 			adjusted = palette_entry_list_adjusted(texture->palette);
-			if (container->brightness == 1.0f && container->contrast == 1.0f && container->gamma == 1.0f)
+			if (!render_copy_palettes && container->brightness == 1.0f && container->contrast == 1.0f && container->gamma == 1.0f)
 				return adjusted;
 
 			/* if this is the machine palette, return our precomputed adjusted palette */

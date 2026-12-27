@@ -485,7 +485,7 @@ endif # solaris
 # drawSDL depends on the core software renderer, so make sure it exists
 $(SDLOBJ)/crtvideo.o : $(SDLSRC)/crttiming.h $(SDLSRC)/crtvideo.h
 
-$(SDLOBJ)/drawsdl.o : $(SDLSRC)/crtvideo.h $(SRC)/emu/rendersw.c $(SDLSRC)/drawogl.c $(SDLSRC)/texcopy.c
+$(SDLOBJ)/drawsdl.o : $(SDLSRC)/crtshrink.h $(SDLSRC)/crtvideo.h $(SRC)/emu/rendersw.c $(SDLSRC)/drawogl.c $(SDLSRC)/texcopy.c
 
 # draw13 depends on blit13.h
 $(SDLOBJ)/draw13.o : $(SDLSRC)/blit13.h

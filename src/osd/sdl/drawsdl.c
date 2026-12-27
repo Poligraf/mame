@@ -24,6 +24,7 @@
 #include "osdsdl.h"
 #include "window.h"
 #include "crtvideo.h"
+#include "crtshrink.h"
 
 //============================================================
 //  DEBUGGING
@@ -46,6 +47,7 @@ struct _sdl_info
 	int				crt, crt_w, crt_h;	// Pandory CRT build: drawn by crtvideo.c at this size
 	int				crt_gamew, crt_gameh;	// what the mode was made for
 	double			crt_hz;
+	const render_primitive_list *crt_list;	// being drawn by the other thread
 	INT32				blittimer;
 	UINT32				extra_flags;
 
@@ -127,6 +129,8 @@ static void drawsdl_rgb555_draw_primitives(const render_primitive *primlist, voi
 
 static void drawsdl_yuv_init(sdl_info *sdl);
 static void drawsdl_crt_begin(sdl_window_info *window);
+extern int render_copy_palettes;	// render.c
+GAME_EXTERN(empty);
 static void yuv_RGB_to_YV12(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
 static void yuv_RGB_to_YV12X2(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
 static void yuv_RGB_to_YUY2(UINT16 *bitmap, sdl_info *sdl, UINT8 *ptr, int pitch);
@@ -521,6 +525,18 @@ static double drawsdl_crt_hz(running_machine *machine)
 //  Pandory CRT build: a 15 kHz mode of the game's own size
 //============================================================
 
+static void drawsdl_crt_draw(void *param)
+{
+	sdl_info *sdl = (sdl_info *) param;
+	const render_primitive_list *list = sdl->crt_list;
+	int pitch;
+	UINT32 *pixels = (UINT32 *)crtvideo_frame(&pitch);
+
+	osd_lock_acquire(list->lock);
+	drawsdl_rgb888_draw_primitives(list->head, pixels, sdl->crt_w, sdl->crt_h, pitch / 4);
+	osd_lock_release(list->lock);
+}
+
 static void drawsdl_crt_begin(sdl_window_info *window)
 {
 	sdl_info *sdl = (sdl_info *) window->dxdata;
@@ -529,14 +545,20 @@ static void drawsdl_crt_begin(sdl_window_info *window)
 	// one screen only: the first window
 	if (window->index != 0)
 		return;
+	crtvideo_wait();
 	render_target_get_minimum_size(window->target, &w, &h);
 	sdl->crt_gamew = w;
 	sdl->crt_gameh = h;
+	// MAME's own game list is no game: a mode any TV can show, and its letters at their own size
+	if (window->machine->gamedrv == &GAME_NAME(empty))
+		h = 240;
 	sdl->crt_hz = drawsdl_crt_hz(window->machine);
 	// how the picture ends up on the screen: a vertical game, or a horizontal one turned with -ror / -rol, stands upright;
 	// a vertical game turned for a turned TV (TATE) fills it
 	upright = (render_target_get_orientation(window->target) & ORIENTATION_SWAP_XY) != 0;
 	sdl->crt = crtvideo_begin(w, h, sdl->crt_hz, upright, &sdl->crt_w, &sdl->crt_h);
+	if (sdl->crt)
+		render_copy_palettes = crtvideo_threaded();
 }
 
 //============================================================
@@ -673,6 +695,9 @@ static const render_primitive_list *drawsdl_window_get_primitives(sdl_window_inf
 	{
 		int w, h;
 
+		// the last picture may still be read: its pixels, palette and primitives change from here on
+		crtvideo_wait();
+
 		// the game has changed its size or refresh: a mode for the new one
 		render_target_get_minimum_size(window->target, &w, &h);
 		if (w != sdl->crt_gamew || h != sdl->crt_gameh || fabs(drawsdl_crt_hz(window->machine) - sdl->crt_hz) > 0.2)
@@ -724,11 +749,8 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 
 	if (sdl->crt)
 	{
-		surfptr = (UINT8 *)crtvideo_frame(&pitch);
-		osd_lock_acquire(window->primlist->lock);
-		drawsdl_rgb888_draw_primitives(window->primlist->head, surfptr, sdl->crt_w, sdl->crt_h, pitch / 4);
-		osd_lock_release(window->primlist->lock);
-		crtvideo_show();
+		sdl->crt_list = window->primlist;
+		crtvideo_draw(drawsdl_crt_draw, sdl);
 		return 0;
 	}
 
@@ -941,6 +963,15 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 //  SOFTWARE RENDERING
 //============================================================
 
+//============================================================
+//  drawsdl_shrink_quad
+//  a game with more lines than the display has: see crtshrink.h
+//============================================================
+
+struct _quad_setup_data;
+static int drawsdl_shrink_quad(const render_primitive *prim, UINT32 *dst, UINT32 pitch, const struct _quad_setup_data *setup);
+
+#define SHRINK_QUAD			drawsdl_shrink_quad
 #define FUNC_PREFIX(x)		drawsdl_rgb888_##x
 #define PIXEL_TYPE			UINT32
 #define SRCSHIFT_R			0
@@ -951,6 +982,42 @@ static int drawsdl_window_draw(sdl_window_info *window, UINT32 dc, int update)
 #define DSTSHIFT_B			0
 
 #include "rendersw.c"
+
+static int drawsdl_shrink_quad(const render_primitive *prim, UINT32 *dst, UINT32 pitch, const struct _quad_setup_data *setup)
+{
+	crt_source s;
+	int y, w = setup->endx - setup->startx, h = setup->endy - setup->starty, across, down;
+	int row = prim->texture.rowpixels, tw = prim->texture.width, th = prim->texture.height, u, v;
+
+	// the game's picture as it is, one pixel per pixel along the line, more lines than there is room for
+	if (w <= 0 || h <= 0 || !PRIMFLAG_GET_SCREENTEX(prim->flags) || prim->color.a < 1.0f || prim->color.r < 1.0f || prim->color.g < 1.0f || prim->color.b < 1.0f)
+		return 0;
+	across = setup->dudx ? setup->dudx : setup->dvdx;
+	down = setup->dudx ? setup->dvdy : setup->dudy;
+	if ((setup->dudx ? (setup->dvdx | setup->dudy) : setup->dvdy) != 0 || abs(across) != 0x10000 || abs(down) <= 0x10000)
+		return 0;
+
+	switch (PRIMFLAG_GET_TEXFORMAT(prim->flags))
+	{
+		case TEXFORMAT_PALETTE16:	s.bpp = 16; s.pal = prim->texture.palette; break;
+		case TEXFORMAT_RGB32:		if (prim->texture.palette != NULL) return 0; s.bpp = 32; s.pal = NULL; break;
+		default:					return 0;
+	}
+	s.lines = setup->dudx ? th : tw;
+	if (w != (setup->dudx ? tw : th) || h >= s.lines || s.lines > h * 6)
+		return 0;
+
+	// the game pixel in the top left corner
+	u = (setup->dudx ? across : down) < 0 ? tw - 1 : 0;
+	v = (setup->dudx ? down : across) < 0 ? th - 1 : 0;
+	s.base = prim->texture.base;
+	s.first = v * row + u;
+	s.xstep = (setup->dudx ? 1 : row) * (across < 0 ? -1 : 1);
+	s.ystep = (setup->dudx ? row : 1) * (down < 0 ? -1 : 1);
+	for (y = 0; y < h; y++)
+		crt_shrink_line(&s, y, h, dst + (setup->starty + y) * pitch + setup->startx, w);
+	return 1;
+}
 
 #define FUNC_PREFIX(x)		drawsdl_bgr888_##x
 #define PIXEL_TYPE			UINT32

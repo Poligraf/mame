@@ -5,7 +5,8 @@
  *     another one.
  *  2. The mode has at least as many lines as the game. Lines are never dropped or squeezed while the game fits.
  *  3. The refresh is the game's own; it is lowered only as far as the game's lines need, and never under minhz.
- *  4. A game that does not fit even then is shrunk to 240 lines (the caller scales it).
+ *  4. A game that does not fit even then is shrunk to as many lines as fit at minhz, 288 at most (the caller scales it, see
+ *     crtshrink.h): the more lines, the better its text can be read.
  */
 #ifndef CRTTIMING_H
 #define CRTTIMING_H
@@ -35,6 +36,8 @@ typedef struct
 #define CRT_VBACK		14			/* fewest lines between sync and picture */
 #define CRT_VFRONT		2			/* fewest lines between picture and sync */
 #define CRT_VBLANK		(CRT_VSYNC + CRT_VBACK + CRT_VFRONT)
+#define CRT_MAXLINES	288			/* what a 50 Hz TV picture has */
+#define CRT_MAXWIDTH	1024		/* pixels in a line: for the TV only the length of the line counts, and that never changes */
 #define CRT_CENTRE		138			/* lines from the start of sync to the middle of the picture (NTSC and 240p consoles) */
 
 /* The box's own CRT mode (384x224, from its device tree): 15.8 kHz. The reference for every TV mode, also when the box is set to
@@ -50,7 +53,7 @@ static int crt_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi :
 static int crt_safe(const crt_timing *t)
 {
 	return t->ht > 0 && t->vt > 0 && crt_hfreq(t) > 15550 && crt_hfreq(t) < 15950 && crt_vfreq(t) > 46.5 && crt_vfreq(t) < 65.5
-		&& t->hd <= 720 && t->vd <= 290 && t->hss >= t->hd && t->hse > t->hss && t->ht > t->hse && t->vss >= t->vd && t->vse > t->vss && t->vt > t->vse;
+		&& t->hd <= CRT_MAXWIDTH && t->vd <= 290 && t->hss >= t->hd && t->hse > t->hss && t->ht > t->hse && t->vss >= t->vd && t->vse > t->vss && t->vt > t->vse;
 }
 
 /* The horizontal half. The pixel clock is a PLL divided by a whole number, and the kernel cuts it to whole kHz, so only
@@ -93,19 +96,21 @@ static int crt_horizontal(const crt_timing *stock, const long *pll, int npll, in
 static int crt_make(const crt_timing *stock, const long *pll, int npll, int gw, int gh, double hz, int upright, const crt_options *opt, crt_layout *l)
 {
 	double hf;
-	int mw, start;
+	int mw, start, most;
 
 	if (gw < 16 || gh < 16 || !stock->ht || !stock->vt || !stock->hd) return -1;
 	l->w = gw; l->h = gh; l->shrunk = 0;
-	while (l->h * 2 <= 240 && l->w * 2 <= 720) { l->h *= 2; l->w *= 2; }		/* tiny pictures: exact doubling */
+	while (l->h * 2 <= 240 && l->w * 2 <= CRT_MAXWIDTH) { l->h *= 2; l->w *= 2; }		/* tiny pictures: exact doubling */
 
 	if (hz > 65) hz = 60;							/* faster than the stock mode's own 64.5 Hz */
 	while (hz > 1 && hz < opt->minhz && hz * 2 <= 65) hz *= 2;		/* 30 Hz games: every picture twice */
 	if (hz < opt->minhz) hz = opt->minhz > 60 ? opt->minhz : 60;
 
 	hf = crt_hfreq(stock);
-	if (hf / (l->h + CRT_VBLANK) < opt->minhz) { l->h = 240; l->shrunk = 1; }
-	if (l->w > 720) { l->w = 720; l->shrunk = 1; }
+	most = (int)(hf / opt->minhz) - CRT_VBLANK;
+	if (most > CRT_MAXLINES) most = CRT_MAXLINES;
+	if (hf / (l->h + CRT_VBLANK) < opt->minhz) { l->h = most; l->shrunk = 1; }
+	if (l->w > CRT_MAXWIDTH) { l->w = CRT_MAXWIDTH; l->shrunk = 1; }
 
 	/* an upright picture is 3:4 on a 4:3 screen: it takes 9/16 of the width */
 	mw = upright ? (l->w * 16 / 9 + 7) / 8 * 8 : (l->w + 1) / 2 * 2;

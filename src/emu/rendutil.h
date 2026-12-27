@@ -194,8 +194,13 @@ INLINE float apply_brightness_contrast_gamma_fp(float srcval, float brightness, 
 
 INLINE UINT8 apply_brightness_contrast_gamma(UINT8 src, float brightness, float contrast, float gamma)
 {
-	float srcval = (float)src * (1.0f / 255.0f);
-	float result = apply_brightness_contrast_gamma_fp(srcval, brightness, contrast, gamma);
+	float srcval, result;
+
+	/* Pandory: neutral settings change nothing (the rounding below makes some values one step darker) */
+	if (brightness == 1.0f && contrast == 1.0f && gamma == 1.0f)
+		return src;
+	srcval = (float)src * (1.0f / 255.0f);
+	result = apply_brightness_contrast_gamma_fp(srcval, brightness, contrast, gamma);
 	return (UINT8)(result * 255.0f);
 }
 
