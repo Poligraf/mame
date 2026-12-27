@@ -8,6 +8,7 @@
 #include "profiler.h"
 #include "cpu/tms34010/tms34010.h"
 #include "includes/midtunit.h"
+#include "midline.h"
 
 
 /* compile-time options */
@@ -811,11 +812,9 @@ void midtunit_scanline_update(screen_device &screen, bitmap_t *bitmap, int scanl
 	UINT16 *src = &local_videoram[(params->rowaddr << 9) & 0x3fe00];
 	UINT16 *dest = BITMAP_ADDR16(bitmap, scanline, 0);
 	int coladdr = params->coladdr << 1;
-	int x;
 
 	/* copy the non-blanked portions of this scanline */
-	for (x = params->heblnk; x < params->hsblnk; x++)
-		dest[x] = src[coladdr++ & 0x1ff] & 0x7fff;
+	midway_copy_line(dest + params->heblnk, src, coladdr, params->hsblnk - params->heblnk, 0, 0x7fff);
 }
 
 void midxunit_scanline_update(screen_device &screen, bitmap_t *bitmap, int scanline, const tms34010_display_params *params)

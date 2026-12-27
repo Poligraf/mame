@@ -8,6 +8,7 @@
 #include "profiler.h"
 #include "cpu/tms34010/tms34010.h"
 #include "includes/midyunit.h"
+#include "midline.h"
 
 
 /* compile-time options */
@@ -38,7 +39,7 @@ static UINT8	autoerase_enable;
 
 /* palette-related variables */
 static UINT32	palette_mask;
-static pen_t *	pen_map;
+static UINT16	pen_hi, pen_lo;		/* pen = ((pixel & pen_hi) >> 8) | (pixel & pen_lo) */
 
 /* videoram-related variables */
 static UINT16 *	local_videoram;
@@ -72,7 +73,6 @@ static VIDEO_START( common )
 	/* allocate memory */
 	midyunit_cmos_ram = auto_alloc_array(machine, UINT16, (0x2000 * 4)/2);
 	local_videoram = auto_alloc_array_clear(machine, UINT16, 0x80000/2);
-	pen_map = auto_alloc_array(machine, pen_t, 65536);
 
 	/* reset all the globals */
 	midyunit_cmos_page = 0;
@@ -94,26 +94,22 @@ static VIDEO_START( common )
 
 VIDEO_START( midyunit_4bit )
 {
-	int i;
-
 	VIDEO_START_CALL(common);
 
 	/* init for 4-bit */
-	for (i = 0; i < 65536; i++)
-		pen_map[i] = ((i & 0xf000) >> 8) | (i & 0x000f);
+	pen_hi = 0xf000;
+	pen_lo = 0x000f;
 	palette_mask = 0x00ff;
 }
 
 
 VIDEO_START( midyunit_6bit )
 {
-	int i;
-
 	VIDEO_START_CALL(common);
 
 	/* init for 6-bit */
-	for (i = 0; i < 65536; i++)
-		pen_map[i] = ((i & 0xc000) >> 8) | (i & 0x0f3f);
+	pen_hi = 0xc000;
+	pen_lo = 0x0f3f;
 	palette_mask = 0x0fff;
 }
 
@@ -127,13 +123,11 @@ VIDEO_START( mkyawdim )
 
 VIDEO_START( midzunit )
 {
-	int i;
-
 	VIDEO_START_CALL(common);
 
 	/* init for 8-bit */
-	for (i = 0; i < 65536; i++)
-		pen_map[i] = i & 0x1fff;
+	pen_hi = 0;
+	pen_lo = 0x1fff;
 	palette_mask = 0x1fff;
 }
 
@@ -566,11 +560,9 @@ void midyunit_scanline_update(screen_device &screen, bitmap_t *bitmap, int scanl
 	UINT16 *src = &local_videoram[(params->rowaddr << 9) & 0x3fe00];
 	UINT16 *dest = BITMAP_ADDR16(bitmap, scanline, 0);
 	int coladdr = params->coladdr << 1;
-	int x;
 
 	/* adjust the display address to account for ignored bits */
-	for (x = params->heblnk; x < params->hsblnk; x++)
-		dest[x] = pen_map[src[coladdr++ & 0x1ff]];
+	midway_copy_line(dest + params->heblnk, src, coladdr, params->hsblnk - params->heblnk, pen_hi, pen_lo);
 
 	/* handle autoerase on the previous line */
 	autoerase_line(screen.machine, NULL, params->rowaddr - 1);
