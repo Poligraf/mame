@@ -104,7 +104,9 @@
     CONSTANTS
 ***************************************************************************/
 
+#ifndef TRACK_HOTSPOTS
 #define TRACK_HOTSPOTS		0
+#endif
 
 /* stack depths */
 #define	PC_STACK_DEPTH		16
@@ -1278,6 +1280,15 @@ static CPU_EXECUTE( adsp21xx )
 					/* check for a busy loop */
 					if (adsp->pc == adsp->ppc)
 						adsp->icount = 0;
+
+					/* Pandory: the Midway DCS sound program waits like this for its output buffer to be played:
+					       AR = I7;  AF = AR - AY0;  IF GE (or LT) JUMP back
+					   A round changes nothing the next one reads, and I7 only moves between timeslices. So go through whole rounds
+					   at once, and leave the last one to three instructions of the timeslice to be run: the same state, at the same cycle. */
+					else if (adsp->pc == adsp->ppc - 2 && adsp->icount > 4 && (adsp->loop < adsp->pc || adsp->loop > adsp->ppc) &&
+							memory_decrypted_read_dword(adsp->program, adsp->pc << 2) == 0x0d02a3 &&
+							memory_decrypted_read_dword(adsp->program, (adsp->pc + 1) << 2) == 0x26e20f)
+						adsp->icount -= (adsp->icount - 2) / 3 * 3;
 				}
 				break;
 			case 0x1c: case 0x1d: case 0x1e: case 0x1f:
