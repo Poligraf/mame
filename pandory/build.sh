@@ -63,5 +63,5 @@ SR=; [ -n "$SYSROOT" ] && SR="--sysroot=$SYSROOT"
 PATH=$B/bin:$PATH exec make -f makefile TARGET=mame SUBTARGET=$SUBTARGET OSD=sdl TARGETOS=unix CROSS_BUILD=1 \
   NOASM=1 NO_X11=1 NOWERROR=1 OPTIMIZE=${OPTIMIZE:-3} USE_DISPATCH_GL= \
   CC="@$CROSS-gcc" LD="@$CROSS-g++" AR="@$CROSS-ar" \
-  ARCHOPTS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard $ISA $SR -fsigned-char -fno-tree-loop-vectorize -fno-tree-slp-vectorize -DPANDORY_NO_TYPE_SEARCH -fno-delete-null-pointer-checks -include stddef.h -include stdlib.h -include string.h $EXTRA_ARCH" \
+  ARCHOPTS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard $ISA $SR -fsigned-char -fno-tree-loop-vectorize -fno-tree-slp-vectorize -DPANDORY_NO_TYPE_SEARCH -DPANDORY_NO_DEBUGGER -fno-delete-null-pointer-checks -include stddef.h -include stdlib.h -include string.h $EXTRA_ARCH" \
   LDFLAGSEMULATOR="-Wl,-rpath-link,$RTLINK -Wl,--allow-shlib-undefined $EXTRA_LD" -j"$JOBS" "$@"

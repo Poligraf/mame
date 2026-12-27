@@ -236,8 +236,12 @@ running_machine::~running_machine()
 //  PC
 //-------------------------------------------------
 
-const char *running_machine::describe_context()
+const char *running_machine::describe_context(bool always)
 {
+	// nearly every caller passes this to logerror(): with nobody reading the log the text is not worth making
+	if (!always && !logging())
+		return "";
+
 	device_execute_interface *executing = m_scheduler.currently_executing();
 	if (executing != NULL)
 	{
