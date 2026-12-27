@@ -555,7 +555,8 @@ static void drawsdl_crt_begin(sdl_window_info *window)
 	sdl->crt_hz = drawsdl_crt_hz(window->machine);
 	// how the picture ends up on the screen: a vertical game, or a horizontal one turned with -ror / -rol, stands upright;
 	// a vertical game turned for a turned TV (TATE) fills it
-	upright = (render_target_get_orientation(window->target) & ORIENTATION_SWAP_XY) != 0;
+	// (the target's orientation only says how the user turned it: 0 for a vertical game that is simply shown standing)
+	upright = ((window->machine->gamedrv->flags ^ render_target_get_orientation(window->target)) & ORIENTATION_SWAP_XY) != 0;
 	sdl->crt = crtvideo_begin(w, h, sdl->crt_hz, upright, &sdl->crt_w, &sdl->crt_h);
 	if (sdl->crt)
 		render_copy_palettes = crtvideo_threaded();
