@@ -320,7 +320,8 @@ public:
 	void CLIB_DECL logerror(const char *format, ...);
 	void CLIB_DECL vlogerror(const char *format, va_list args);
 	UINT32 rand();
-	const char *describe_context();
+	const char *describe_context(bool always = false);
+	bool logging() const { return m_logerror_list != NULL; }
 
 	// internals
 	resource_pool			m_respool;			// pool of resources for this machine

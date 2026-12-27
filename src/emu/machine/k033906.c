@@ -64,7 +64,7 @@ static UINT32 k033906_reg_r( running_device *device, int reg )
 		case 0x0f:		return k033906->reg[0x0f];		// interrupt_line, interrupt_pin, min_gnt, max_lat
 
 		default:
-			fatalerror("%s: k033906_reg_r: %08X", cpuexec_describe_context(device->machine), reg);
+			fatalerror("%s: k033906_reg_r: %08X", device->machine->describe_context(true), reg);
 	}
 	return 0;
 }
@@ -110,7 +110,7 @@ static void k033906_reg_w( running_device *device, int reg, UINT32 data )
 			break;
 
 		default:
-			fatalerror("%s:K033906_w: %08X, %08X", cpuexec_describe_context(device->machine), data, reg);
+			fatalerror("%s:K033906_w: %08X, %08X", device->machine->describe_context(true), data, reg);
 	}
 }
 
