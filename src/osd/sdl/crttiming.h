@@ -36,7 +36,8 @@ typedef struct
 #define CRT_VBACK		14			/* fewest lines between sync and picture */
 #define CRT_VFRONT		2			/* fewest lines between picture and sync */
 #define CRT_VBLANK		(CRT_VSYNC + CRT_VBACK + CRT_VFRONT)
-#define CRT_MAXLINES	288			/* what a 50 Hz TV picture has */
+#define CRT_MAXLINES	288			/* what a 50 Hz TV picture has: a game that is shrunk gets these */
+#define CRT_SAFELINES	290			/* no mode has more: neither made nor let through the gate */
 #define CRT_MAXWIDTH	1024		/* pixels in a line: for the TV only the length of the line counts, and that never changes */
 #define CRT_CENTRE		138			/* lines from the start of sync to the middle of the picture (NTSC and 240p consoles) */
 
@@ -49,11 +50,11 @@ static double crt_vfreq(const crt_timing *t) { return crt_hfreq(t) / t->vt; }
 static int crt_round(double v) { return (int)(v + 0.5); }
 static int crt_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-/* The gate in front of a TV: 15 kHz, 50 to 65 Hz, at most 290 lines. Nothing else may be sent to the VGA/CRT output. */
+/* The gate in front of a TV: 15 kHz, 50 to 65 Hz, at most CRT_SAFELINES lines. Nothing else may be sent to the VGA/CRT output. */
 static int crt_safe(const crt_timing *t)
 {
 	return t->ht > 0 && t->vt > 0 && crt_hfreq(t) > 15550 && crt_hfreq(t) < 15950 && crt_vfreq(t) > 46.5 && crt_vfreq(t) < 65.5
-		&& t->hd <= CRT_MAXWIDTH && t->vd <= 290 && t->hss >= t->hd && t->hse > t->hss && t->ht > t->hse && t->vss >= t->vd && t->vse > t->vss && t->vt > t->vse;
+		&& t->hd <= CRT_MAXWIDTH && t->vd <= CRT_SAFELINES && t->hss >= t->hd && t->hse > t->hss && t->ht > t->hse && t->vss >= t->vd && t->vse > t->vss && t->vt > t->vse;
 }
 
 /* The horizontal half. The pixel clock is a PLL divided by a whole number, and the kernel cuts it to whole kHz, so only
@@ -109,11 +110,12 @@ static int crt_make(const crt_timing *stock, const long *pll, int npll, int gw, 
 	hf = crt_hfreq(stock);
 	most = (int)(hf / opt->minhz) - CRT_VBLANK;
 	if (most > CRT_MAXLINES) most = CRT_MAXLINES;
-	if (hf / (l->h + CRT_VBLANK) < opt->minhz) { l->h = most; l->shrunk = 1; }
+	if (l->h > CRT_SAFELINES || hf / (l->h + CRT_VBLANK) < opt->minhz) { l->h = most; l->shrunk = 1; }
 	if (l->w > CRT_MAXWIDTH) { l->w = CRT_MAXWIDTH; l->shrunk = 1; }
 
 	/* an upright picture is 3:4 on a 4:3 screen: it takes 9/16 of the width */
 	mw = upright ? (l->w * 16 / 9 + 7) / 8 * 8 : (l->w + 1) / 2 * 2;
+	if (mw > CRT_MAXWIDTH) mw = CRT_MAXWIDTH;		/* l->w is never more: an odd shape, but a picture */
 	if (crt_horizontal(stock, pll, npll, mw, opt, &l->t)) return -1;
 	l->x = (mw - l->w) / 2;
 	l->y = 0;
