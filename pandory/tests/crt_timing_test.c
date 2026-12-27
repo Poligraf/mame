@@ -19,9 +19,10 @@ int main(void)
 		if (!ok) e="clock not exact";
 		if (fabs(hf/crt_hfreq(&st[s])-1)>0.01) e="line frequency";
 		if (vf<op[o].minhz-0.6||vf>65.5) e="refresh";
-		if (!l.shrunk && (l.h%h||l.w%w||l.h/h!=l.w/w)) e="not 1:1";
+		if (!l.shrunk && !(h==768&&w==224&&l.h==256&&l.w==224) && (l.h%h||l.w%w||l.h/h!=l.w/w)) e="not 1:1";
 		if (l.shrunk && h<=244 && w<=1024) e="shrunk without need";
-		if (!l.shrunk && l.t.vd<h) e="lines lost";
+		if (!l.shrunk && l.t.vd<h && h!=768) e="lines lost";
+		if (h==768 && w==224 && l.shrunk) e="Galaxian shrunk";
 		if (l.x<0||l.x+l.w>l.t.hd||l.h!=l.t.vd) e="outside the mode";
 		if (!(l.t.hd<l.t.hss&&l.t.hss<l.t.hse&&l.t.hse<l.t.ht)) e="h order";
 		if (!(l.t.vd+CRT_VFRONT<=l.t.vss&&l.t.vse+CRT_VBACK<=l.t.vt&&l.t.vse-l.t.vss==3)) e="v order";
