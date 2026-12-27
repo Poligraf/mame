@@ -31,7 +31,7 @@ typedef struct { struct drm_mode_create_dumb cr; uint32_t fb; void *px; } crt_bu
 
 static int fd = -1, own_fd, active;
 static uint32_t conn_id, crtc_id;
-static struct drm_mode_modeinfo stock;
+static struct drm_mode_modeinfo stock;		/* the mode to leave behind: the listed one, or on a TV the box's CRT mode */
 static struct drm_mode_crtc saved;
 static crt_buffer buf[NBUF];
 static int front;
@@ -224,6 +224,15 @@ int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h)
 	memset(&saved, 0, sizeof saved); saved.crtc_id = crtc_id;
 	if (xioctl(DRM_IOCTL_MODE_GETCRTC, &saved) < 0) memset(&saved, 0, sizeof saved);
 	if (make_buffers(lay.t.hd, lay.t.vd) < 0) { free_buffers(); close_card(); return 0; }
+	if (other)
+	{
+		/* a TV cannot show the monitor mode the box is set to: leave the box's CRT mode behind instead */
+		memset(&stock, 0, sizeof stock);
+		stock.clock = s.clock; stock.hdisplay = s.hd; stock.hsync_start = s.hss; stock.hsync_end = s.hse; stock.htotal = s.ht;
+		stock.vdisplay = s.vd; stock.vsync_start = s.vss; stock.vsync_end = s.vse; stock.vtotal = s.vt;
+		stock.vrefresh = 64; stock.type = DRM_MODE_TYPE_USERDEF; snprintf(stock.name, sizeof stock.name, "%dx%d", s.hd, s.vd);
+		saved.mode = stock; saved.x = saved.y = 0;
+	}
 	cid = conn_id;
 	memset(&c, 0, sizeof c);
 	c.crtc_id = crtc_id; c.fb_id = buf[0].fb; c.set_connectors_ptr = PTR(&cid); c.count_connectors = 1; c.mode = m; c.mode_valid = 1;

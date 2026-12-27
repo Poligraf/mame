@@ -46,6 +46,13 @@ static double crt_vfreq(const crt_timing *t) { return crt_hfreq(t) / t->vt; }
 static int crt_round(double v) { return (int)(v + 0.5); }
 static int crt_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+/* The gate in front of a TV: 15 kHz, 50 to 65 Hz, at most 290 lines. Nothing else may be sent to the VGA/CRT output. */
+static int crt_safe(const crt_timing *t)
+{
+	return t->ht > 0 && t->vt > 0 && crt_hfreq(t) > 15550 && crt_hfreq(t) < 15950 && crt_vfreq(t) > 46.5 && crt_vfreq(t) < 65.5
+		&& t->hd <= 720 && t->vd <= 290 && t->hss >= t->hd && t->hse > t->hss && t->ht > t->hse && t->vss >= t->vd && t->vse > t->vss && t->vt > t->vse;
+}
+
 /* The horizontal half. The pixel clock is a PLL divided by a whole number, and the kernel cuts it to whole kHz, so only
  * dividers that give whole kHz are used. Sync and porches keep the stock mode's share of the line. */
 static int crt_horizontal(const crt_timing *stock, const long *pll, int npll, int w, const crt_options *opt, crt_timing *o)
