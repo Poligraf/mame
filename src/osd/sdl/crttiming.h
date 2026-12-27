@@ -37,6 +37,10 @@ typedef struct
 #define CRT_VBLANK		(CRT_VSYNC + CRT_VBACK + CRT_VFRONT)
 #define CRT_CENTRE		138			/* lines from the start of sync to the middle of the picture (NTSC and 240p consoles) */
 
+/* The box's own CRT mode (384x224, from its device tree): 15.8 kHz. The reference for every TV mode, also when the box is set to
+ * another resolution. Its sync polarity is the display hardware's default (no polarity flags). */
+static const crt_timing crt_stock = { 7840, 384, 416, 444, 496, 224, 232, 233, 245 };
+
 static double crt_hfreq(const crt_timing *t) { return t->clock * 1000.0 / t->ht; }
 static double crt_vfreq(const crt_timing *t) { return crt_hfreq(t) / t->vt; }
 static int crt_round(double v) { return (int)(v + 0.5); }

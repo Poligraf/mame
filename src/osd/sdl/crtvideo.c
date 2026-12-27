@@ -2,7 +2,7 @@
  *
  * The kernel lists one mode at a time, but takes any timing on the VGA/CRT output. SDL would scale the game to the listed
  * mode, which drops lines, so here MAME draws into the display's own buffers. SDL keeps the window, the keys and the sound.
- * Only used when the box itself is in a CRT mode (line frequency under 20 kHz) and HDMI is not connected.
+ * On by default whatever resolution the box is set to: this build is for a 15 kHz TV. Not with HDMI, which cannot carry such a signal.
  *
  * Environment: MAME_CRT=0 off; MAME_CRT=2 on a VGA monitor: the same code in the box's own mode, whole-number scaling (for tests); MAME_CRT_MINHZ lowest refresh (50); MAME_CRT_WIDTH picture width in percent (100);
  * MAME_CRT_X / MAME_CRT_Y move the picture right / down. */
@@ -87,8 +87,8 @@ static void close_card(void)
 	fd = -1;
 }
 
-/* The connected output and its listed (stock) mode. 0 = a CRT mode on the VGA output. */
-static int find_crt(int vga)
+/* The VGA/CRT output and its listed mode. */
+static int find_crt(void)
 {
 	uint32_t conns[16], crtcs[8], encs[16], fbs[64]; unsigned i; int found = 0;
 	struct drm_mode_card_res r;
@@ -111,11 +111,6 @@ static int find_crt(int vga)
 		if (!found) { found = 1; conn_id = conns[i]; stock = md[0]; }
 	}
 	if (!found || !stock.htotal || !stock.vtotal) { LOG("no output found\n"); return -1; }
-	if (!vga && (double)stock.clock / stock.htotal >= 20)
-	{
-		LOG("the box shows %dx%d at %.1f kHz: not a CRT mode, normal display\n", stock.hdisplay, stock.vdisplay, (double)stock.clock / stock.htotal);
-		return -1;
-	}
 	return 0;
 }
 
@@ -190,14 +185,14 @@ static void restore_mode(void)
 int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h)
 {
 	crt_timing s; crt_options opt; struct drm_mode_modeinfo m; struct drm_mode_crtc c; uint32_t cid;
-	long pll[3], g; int npll = 0, on, vga, k;
+	long pll[3], g; int npll = 0, on, vga, other, k;
 
 	crtvideo_end();
 	on = env_int("MAME_CRT", 1, 0, 2);
 	if (!on) { LOG("off (MAME_CRT=0)\n"); return 0; }
 	if (open_card() < 0) { LOG("%s: %s\n", CARD, strerror(errno)); return 0; }
-	if (find_crt(on == 2) < 0) { close_card(); return 0; }
-	vga = (double)stock.clock / stock.htotal >= 20;
+	if (find_crt() < 0) { close_card(); return 0; }
+	vga = on == 2 && (double)stock.clock / stock.htotal >= 20;
 
 	opt.minhz = env_int("MAME_CRT_MINHZ", 50, 47, 60);
 	opt.width = env_int("MAME_CRT_WIDTH", 100, 88, 108);
@@ -208,6 +203,8 @@ int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h)
 	g = read_long("/sys/kernel/debug/clk/cpll/clk_rate"); if (g > 0) pll[npll++] = g;
 	s.clock = stock.clock; s.hd = stock.hdisplay; s.hss = stock.hsync_start; s.hse = stock.hsync_end; s.ht = stock.htotal;
 	s.vd = stock.vdisplay; s.vss = stock.vsync_start; s.vse = stock.vsync_end; s.vt = stock.vtotal;
+	other = !vga && (double)stock.clock / stock.htotal >= 20;
+	if (other) s = crt_stock;							/* the box is set to a monitor resolution: its CRT mode counts all the same */
 	if (vga)
 	{
 		lay.t = s; lay.w = gamew; lay.h = gameh; lay.shrunk = 0;
@@ -221,7 +218,7 @@ int crtvideo_begin(int gamew, int gameh, double hz, int upright, int *w, int *h)
 	memset(&m, 0, sizeof m);
 	m.clock = lay.t.clock; m.hdisplay = lay.t.hd; m.hsync_start = lay.t.hss; m.hsync_end = lay.t.hse; m.htotal = lay.t.ht;
 	m.vdisplay = lay.t.vd; m.vsync_start = lay.t.vss; m.vsync_end = lay.t.vse; m.vtotal = lay.t.vt;
-	m.vrefresh = (uint32_t)crt_round(crt_vfreq(&lay.t)); m.flags = stock.flags; m.type = DRM_MODE_TYPE_USERDEF;
+	m.vrefresh = (uint32_t)crt_round(crt_vfreq(&lay.t)); m.flags = other ? 0 : stock.flags; m.type = DRM_MODE_TYPE_USERDEF;
 	snprintf(m.name, sizeof m.name, "%dx%d", lay.t.hd, lay.t.vd);
 
 	memset(&saved, 0, sizeof saved); saved.crtc_id = crtc_id;
