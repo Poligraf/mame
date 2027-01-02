@@ -35,8 +35,10 @@ CONTROLS
   Player 2:  PageUp PageDown Home End = up down left right      K L M N O P = buttons 1-6
              2 = Start 2            9 = Coin 2  (Start 2 also adds a coin)
   Service credit: backslash (\), Service/test mode: F2
-  Menu:      press 1 and 2 together to open or close MAME's menu (inputs, dip switches, reset ...)
-  Pause:     the Pause key (P is player 2 button 6). Quit the game: hold Start and press button 4, or press both coin buttons (I and 9) together, or Esc on a keyboard. Menus: A/K = select. Show speed and frameskip on screen: press 1 and \ (service) together; it shows "speed 100%" and "auto 2/10" (frameskip in use).
+  Menu:      press Select (I) + Start (1), or 1 and 2 together, to open or close MAME's menu (inputs, dip switches, reset ...)
+  Pause:     the Pause key (P is player 2 button 6). Quit the game: hold Select (or Start) and press button 4, or press both coin buttons (I and 9) together, or Esc on a keyboard. Menus: A/K = select. Show speed and frameskip on screen: press 1 and \ (service) together; it shows "speed 100%" and "auto 2/10" (frameskip in use).
+  USB pad:   in a game chosen with the pad in EmulationStation: Xbox button or Back + Start = menu, Back + button 4 (Y) = quit.
+  Free play: Start also puts in a coin. EmulationStation can switch that off for cabinets with a coin button (hold Start while a game starts: FREE PLAY).
   Game list: Up/Down scroll through all your games (sorted by name), Left/Right jump a page of 15. "Exit" is the last entry (Up from the first game goes to it). The volume is set in mame.ini (volume 0 = full, -32 = lowest).
   Players 3 and 4 have no keys. Games with a second joystick per player (twin stick) cannot use it with these keys.
 
